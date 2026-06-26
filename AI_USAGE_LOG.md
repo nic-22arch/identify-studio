@@ -4,7 +4,7 @@ Every AI-assisted contribution must be logged here.
 
 | Date | Student | Tool used | Prompt/task summary | Output used? | Verification performed | Related issue/PR |
 |------|---------|-----------|---------------------|--------------|------------------------|------------------|
-| YYYY-MM-DD | Name | ChatGPT / Claude / Gemini / Copilot / Cursor / etc. | Brief summary only; do not paste private client data | Yes/No | Explain how you checked correctness | # |
+2026/06/26| Dogbe Noran Elorm  |  Gemini  | Used to summarize the file to make it consice| Yes| I read through it to correct some mistakes 
 
 ## Rules
 
