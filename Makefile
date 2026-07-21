@@ -10,4 +10,4 @@ lint:
 	ruff check src/backend/
 
 test:
-	python -m pytest tests/
+	python -m pytest src/backend/tests/
