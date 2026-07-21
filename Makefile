@@ -4,10 +4,10 @@
 
 setup:
 	pip install -r src/backend/requirements.txt
-	pip install ruff
+	pip install ruff pytest
 
 lint:
 	ruff check src/backend/
 
 test:
-	pytest tests/
+	python -m pytest tests/
