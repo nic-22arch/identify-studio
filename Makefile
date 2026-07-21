@@ -3,10 +3,10 @@
 # Replace the placeholder commands before the required checkpoint.
 
 setup:
-	@echo "TODO: Install dependencies for your chosen stack. Examples: npm install, pip install -r requirements.txt, composer install, flutter pub get"
+	pip install -r src/backend/requirements.txt
 
 lint:
-	@echo "TODO: Run linting/static analysis. Examples: npm run lint, ruff check ., dart analyze, mvn checkstyle:check"
+	ruff check src/backend/
 
 test:
-	@echo "TODO: Run automated tests. Examples: npm test, pytest, php artisan test, flutter test, mvn test"
+	pytest tests/

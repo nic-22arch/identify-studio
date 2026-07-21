@@ -1,0 +1,31 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from supabase import Client
+
+from app.dependencies import get_supabase_client
+from app.models.auth import AuthResponse, LoginRequest, MessageResponse, RegisterRequest
+from app.services import auth_service
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+bearer_scheme = HTTPBearer()
+
+
+@router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
+def register(body: RegisterRequest, client: Client = Depends(get_supabase_client)) -> AuthResponse:
+    result = auth_service.register_user(client, body.email, body.password, body.full_name)
+    return AuthResponse(**result)
+
+
+@router.post("/login", response_model=AuthResponse)
+def login(body: LoginRequest, client: Client = Depends(get_supabase_client)) -> AuthResponse:
+    result = auth_service.login_user(client, body.email, body.password)
+    return AuthResponse(**result)
+
+
+@router.post("/logout", response_model=MessageResponse)
+def logout(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    client: Client = Depends(get_supabase_client),
+) -> MessageResponse:
+    auth_service.logout_user(client, credentials.credentials)
+    return MessageResponse(message="Successfully logged out.")
