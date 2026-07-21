@@ -4,6 +4,7 @@
 
 setup:
 	pip install -r src/backend/requirements.txt
+	pip install ruff
 
 lint:
 	ruff check src/backend/
