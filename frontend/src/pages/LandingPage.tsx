@@ -1,30 +1,45 @@
 import { useNavigate } from "react-router-dom";
 
 
-function LandingPage() {
+function LandingPage(){
 
   const navigate = useNavigate();
 
 
   return (
-    <div>
 
-      <h1>
-        IDENTIFYHub
-      </h1>
+    <main className="landing">
 
+      <div className="hero">
 
-      <p>
-        Academic tracking and personalized learning insights for students.
-      </p>
+        <h1>
+          IDENTIFY<span>Hub</span>
+        </h1>
 
 
-      <button onClick={() => navigate("/login")}>
-        Get Started
-      </button>
+        <p>
+          Track your academic journey.
+          <br />
+          Discover your strengths.
+          <br />
+          Build your future.
+        </p>
 
-    </div>
+
+        <button
+          className="primary-button"
+          onClick={() => navigate("/login")}
+        >
+          Get Started
+        </button>
+
+
+      </div>
+
+    </main>
+
   );
+
 }
 
 
