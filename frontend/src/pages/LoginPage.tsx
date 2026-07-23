@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import Logo from "../components/Logo";
 
 
 function LoginPage(){
@@ -10,7 +11,11 @@ function LoginPage(){
 
     <main className="page">
 
+
       <div className="card login-card">
+
+
+        <Logo />
 
 
         <h1>
@@ -23,16 +28,42 @@ function LoginPage(){
         </p>
 
 
+
         <input
           type="email"
           placeholder="Student Email"
         />
 
 
+
         <input
           type="password"
           placeholder="Password"
         />
+
+
+
+        <div className="login-options">
+
+          <label>
+
+            <input
+              type="checkbox"
+            />
+
+            Remember me
+
+          </label>
+
+
+          <span>
+            Forgot password?
+          </span>
+
+        </div>
+
+
+
 
 
         <button
@@ -43,8 +74,16 @@ function LoginPage(){
         </button>
 
 
-        <p className="small-text">
-          Forgot password?
+
+
+        <p className="signup-text">
+
+          Don't have an account?
+
+          <span>
+            Sign up
+          </span>
+
         </p>
 
 

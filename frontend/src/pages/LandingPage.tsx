@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import Logo from "../components/Logo";
 
 
 function LandingPage(){
@@ -10,11 +11,11 @@ function LandingPage(){
 
     <main className="landing">
 
+
       <div className="hero">
 
-        <h1>
-          IDENTIFY<span>Hub</span>
-        </h1>
+
+        <Logo />
 
 
         <p>
@@ -35,6 +36,7 @@ function LandingPage(){
 
 
       </div>
+
 
     </main>
 
