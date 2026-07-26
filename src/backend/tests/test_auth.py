@@ -1,7 +1,33 @@
 def test_register_with_short_password_returns_422(client):
     response = client.post(
         "/api/v1/auth/register",
-        json={"email": "a@example.com", "password": "short", "full_name": "A"},
+        json={"email": "a@example.com", "password": "short", "full_name": "A", "role": "student"},
+    )
+    assert response.status_code == 422
+
+
+def test_register_with_mentor_role_returns_422(client):
+    response = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "m@example.com",
+            "password": "longenough",
+            "full_name": "M",
+            "role": "mentor",
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_register_with_admin_role_returns_422(client):
+    response = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "adm@example.com",
+            "password": "longenough",
+            "full_name": "Admin",
+            "role": "admin",
+        },
     )
     assert response.status_code == 422
 
@@ -9,24 +35,40 @@ def test_register_with_short_password_returns_422(client):
 def test_register_success_returns_201(client):
     response = client.post(
         "/api/v1/auth/register",
-        json={"email": "new@example.com", "password": "longenough", "full_name": "New User"},
+        json={
+            "email": "new@example.com",
+            "password": "longenough",
+            "full_name": "New User",
+            "role": "student",
+        },
     )
     assert response.status_code == 201
     body = response.json()
-    assert body["access_token"] == "fake-access-token"
+    assert body["access_token"] == "token-new@example.com"
     assert body["user"]["email"] == "new@example.com"
     assert body["user"]["full_name"] == "New User"
+    assert body["user"]["role"] == "student"
 
 
 def test_register_duplicate_email_returns_400(client):
-    payload = {"email": "dup@example.com", "password": "longenough", "full_name": "Dup"}
+    payload = {
+        "email": "dup@example.com",
+        "password": "longenough",
+        "full_name": "Dup",
+        "role": "parent",
+    }
     client.post("/api/v1/auth/register", json=payload)
     response = client.post("/api/v1/auth/register", json=payload)
     assert response.status_code == 400
 
 
 def test_login_success_returns_200(client):
-    payload = {"email": "login@example.com", "password": "longenough", "full_name": "Login User"}
+    payload = {
+        "email": "login@example.com",
+        "password": "longenough",
+        "full_name": "Login User",
+        "role": "parent",
+    }
     client.post("/api/v1/auth/register", json=payload)
 
     response = client.post(
@@ -34,7 +76,7 @@ def test_login_success_returns_200(client):
         json={"email": payload["email"], "password": payload["password"]},
     )
     assert response.status_code == 200
-    assert response.json()["access_token"] == "fake-access-token"
+    assert response.json()["access_token"] == "token-login@example.com"
 
 
 def test_login_invalid_credentials_returns_401(client):

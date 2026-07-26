@@ -44,30 +44,47 @@ flowchart LR
 
 | Table | Key columns | Notes |
 |-------|------------|-------|
-| `questions` | `id`, `text`, `pathway_weights (jsonb)` | Maps a question to a weight per pathway (SMET / Music & Creative Arts / Movement / Academic Excellence) |
+| `questions` | `id`, `text`, `pathway_weights (jsonb)` | Maps a question to a weight per pathway (SMET / Music and Movement / Academia / Creative Art — see ADR-005) |
 | `assessment_attempts` | `id`, `student_id (FK → auth.users)`, `status`, `started_at`, `completed_at` | One row per assessment attempt |
 | `assessment_answers` | `attempt_id (FK)`, `question_id (FK)`, `response_value` | One row per answered question |
 | `assessment_results` | `attempt_id (FK)`, per-pathway percentage scores, `primary_pathway`, `secondary_strengths`, `computed_at` | Written once by the scoring service on submit |
 
 `Pathway` itself is a fixed 4-value enum in code (`app/models/assessment.py`), not a database table, since the four pathways are a stable part of the IDENTIFY Studio methodology.
 
-**Not yet modeled** (out of this sprint's scope, needed for FR-005 through FR-013): enrollments/programs, lesson/session schedules, mentor performance notes, parent↔student links, admin-managed content/curricula.
+**Enrollment domain** (FR-005/006/007, introduced this sprint): created automatically when an attempt is finalized (`app/services/assessment_service.py::finalize_attempt`), per UC-001's postcondition — not a separate user action.
+
+| Table | Key columns | Notes |
+|-------|------------|-------|
+| `enrollments` | `id`, `student_id (FK)`, `attempt_id (FK, unique)`, `primary_pathway`, `enrolled_at` | One per completed attempt |
+| `enrollment_modules` | `id`, `enrollment_id (FK)`, `module_name`, `module_type (pathway\|mandatory)`, `status` | Mandatory rows (Public Speaking, Emotional Intelligence, Professional Ethics — FR-006) plus a placeholder pathway-specific set (see ADR-006) |
+
+**Parent access** (FR-008, introduced this sprint):
+
+| Table | Key columns | Notes |
+|-------|------------|-------|
+| `parent_links` | `id`, `parent_id (FK)`, `student_id (FK)`, `created_at` | Created by an admin (see ADR-008), not self-service |
+
+**Not yet modeled** (needed for FR-009 through FR-013): mentor session/schedule, mentor performance notes, admin-managed content/curricula, notifications.
 
 ## 5. API/interface design
 
-Mounted under `/api/v1`:
+Mounted under `/api/v1`. Endpoints marked with a role require `app/dependencies.py::require_role`; unmarked ones only require a valid bearer token (`get_current_user_id`) or nothing.
 
-| Method | Path | Purpose |
-|--------|------|---------|
-| GET | `/health` | Liveness check |
-| POST | `/auth/register` | Create a Supabase Auth user (email, password, full name) |
-| POST | `/auth/login` | Exchange email/password for a Supabase session |
-| POST | `/auth/logout` | Bearer-token required; revokes that specific session via the service-role admin client |
-| GET | `/assessments/questions` | Fetch the active question bank |
-| POST | `/assessments` | Start an attempt for the authenticated student |
-| POST | `/assessments/{id}/answers` | Submit answers to an in-progress attempt |
-| POST | `/assessments/{id}/submit` | Finalize an attempt, run scoring, persist the result |
-| GET | `/assessments/{id}/result` | Return the scored result (primary pathway + secondary strengths) |
+| Method | Path | Role | Purpose |
+|--------|------|------|---------|
+| GET | `/health` | — | Liveness check |
+| POST | `/auth/register` | — | Create a Supabase Auth user (email, password, full name, role — student/parent only) |
+| POST | `/auth/login` | — | Exchange email/password for a Supabase session |
+| POST | `/auth/logout` | — | Bearer-token required; revokes that specific session via the service-role admin client |
+| GET | `/assessments/questions` | — | Fetch the active question bank |
+| POST | `/assessments` | student | Start an attempt for the authenticated student |
+| POST | `/assessments/{id}/answers` | — | Submit answers to an in-progress attempt |
+| POST | `/assessments/{id}/submit` | — | Finalize an attempt, run scoring, persist the result, auto-enroll the student |
+| GET | `/assessments/{id}/result` | — | Return the scored result (primary pathway + secondary strengths) |
+| GET | `/dashboard` | student | Authenticated student's latest result + enrollment + progress (FR-007) |
+| POST | `/admin/parent-links` | admin | Link a parent account to a student account (FR-008) |
+| GET | `/parent/students` | parent | Students linked to the authenticated parent |
+| GET | `/parent/students/{id}/dashboard` | parent | Read-only dashboard for a linked student only (403 if not linked) |
 
 Request/response shapes are defined as Pydantic models under `app/models/` and enforced by FastAPI's automatic validation (422 on bad input, documented FR/NFR acceptance evidence relies on this).
 
@@ -108,3 +125,31 @@ Request/response shapes are defined as Pydantic models under `app/models/` and e
 - Context: FR-003/FR-004 require scoring four pathways and recommending a primary + secondary strengths, but the client's actual "IDENTIFY Studio scoring rules" have not been documented anywhere in this repo.
 - Decision: Ship a generic weighted-scoring implementation (`app/services/scoring_service.py`) driven by per-question, per-pathway weights stored in the `questions` table, so the scoring rule is data-driven and can be corrected once the client supplies the real rubric, without an API or schema change.
 - Consequences: Current scores/recommendations are **not** validated against the client's actual methodology and must not be presented to the client as final. Getting the real rubric from Passionate Potential is a tracked dependency for Sprint 3.
+
+### ADR-005: Pathway category names — working assumption pending client confirmation
+
+- Status: Proposed
+- Context: Three different pathway-category lists have surfaced for this project: `01-requirements.md` originally said SMET / Music & Creative Arts / Movement / Academic Excellence; a newer client-facing feature list said SMET / Music and Movement / Academia / Creative Art; the live client site's own "Programs" page lists a third, unrelated set (STEM / Art / Music / Physimatics) and doesn't use "IDENTIFY," "SMET," or any of these names at all. None of the three could be confirmed as authoritative from available sources.
+- Decision: Proceed with **SMET, Music and Movement, Academia, Creative Art** (the second list) as the working assumption for the `Pathway` enum, schema, and docs, since it's the most recent client-sourced input, while flagging it as provisional rather than settled.
+- Consequences: `app/models/assessment.py::Pathway`, `supabase/schema.sql`, and `01-requirements.md` all use these four names as of this ADR. If the client confirms a different set, the enum values, SQL column names (`*_score` on `assessment_results`), and every doc reference need another pass — grep for `Pathway`/`_score` to find them. Do not treat this naming as final without direct client confirmation.
+
+### ADR-006: Placeholder enrollment module catalog
+
+- Status: Proposed
+- Context: FR-005 requires enrolling a student in a program (digital lessons, live coaching, physical classes) based on their pathway, and FR-006 requires every student to get Public Speaking / Emotional Intelligence / Professional Ethics regardless of pathway. The actual content catalog is owned by FR-012 (admin-managed content/curricula), which hasn't been built yet.
+- Decision: Auto-create an `enrollments` row plus a small hardcoded set of `enrollment_modules` (`app/services/assessment_service.py::MANDATORY_MODULES`, `PATHWAY_MODULES`) when an attempt is finalized, so FR-005/006/007 and the dashboard have something real to show now, following the same placeholder-and-swap pattern as ADR-004.
+- Consequences: The module names/counts here are not the client's real curriculum. Once FR-012 (admin content management) exists, `PATHWAY_MODULES` should be replaced by a lookup against admin-managed content rather than a hardcoded dict, without changing the `enrollments`/`enrollment_modules` schema or the dashboard API shape.
+
+### ADR-007: Role-based access control — self-registration limited to student/parent
+
+- Status: Accepted
+- Context: FR-008 through FR-013 (parent, mentor, admin endpoints) all need to know a caller's role, but no role field existed anywhere (flagged since ADR-002). A public registration endpoint that accepts any role would let anyone mint themselves a mentor or admin account.
+- Decision: Add `Role` (`student`/`parent`/`mentor`/`admin`) to `app/models/auth.py`, stored in Supabase `user_metadata` alongside `full_name` (same mechanism, no schema change). `RegisterRequest` rejects `mentor`/`admin` (422) — public self-registration is student/parent only. Mentor and admin accounts are created by an existing admin via a protected endpoint (FR-011, Part 3). `app/dependencies.py::get_current_user`/`require_role` resolve and enforce role on every subsequent endpoint.
+- Consequences: There is currently no way to create the *first* admin account through the API by design — it has to be provisioned directly (e.g. via the Supabase dashboard, or a one-off seed script) before any admin-only endpoint can be used. `docs/00-client-brief.md` additionally lists a "Manager" role not covered by this enum — out of scope until the client confirms whether it's distinct from Admin/Mentor.
+
+### ADR-008: Parent-student links are admin-created, not self-service
+
+- Status: Proposed
+- Context: FR-008 requires a parent to be "linked" to a student, but doesn't specify the mechanism, and there's no invite-code/consent-token infrastructure anywhere in this codebase to build a self-service parent-initiated link safely.
+- Decision: `parent_links` rows are created by an admin (`POST /admin/parent-links`, `require_role(Role.ADMIN)`), matching FR-011's "onboard... parents" framing rather than inventing an unspecified flow. Parents only get read access (`GET /parent/students`, `GET /parent/students/{id}/dashboard`) — there is no parent-facing write endpoint of any kind, so FR-008's "read-only" requirement holds by construction, not by convention.
+- Consequences: Every parent-student relationship requires manual admin action to set up — no self-service parent onboarding yet. If the client wants parents to self-link (e.g. via an invite code shared by the school), that needs its own design pass and likely ties into FR-001's still-unimplemented parental-consent capture.

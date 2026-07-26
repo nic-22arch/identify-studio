@@ -52,3 +52,13 @@ create table if not exists enrollment_modules (
     module_type text not null check (module_type in ('pathway', 'mandatory')),
     status text not null default 'not_started' check (status in ('not_started', 'in_progress', 'completed'))
 );
+
+-- Parent read-only access (FR-008). Links are created by an admin (see ADR-008).
+
+create table if not exists parent_links (
+    id uuid primary key default gen_random_uuid(),
+    parent_id uuid not null references auth.users (id),
+    student_id uuid not null references auth.users (id),
+    created_at timestamptz not null default now(),
+    unique (parent_id, student_id)
+);
