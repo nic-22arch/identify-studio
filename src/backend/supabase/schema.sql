@@ -82,3 +82,13 @@ create table if not exists session_notes (
     note_text text not null,
     created_at timestamptz not null default now()
 );
+
+-- Admin-managed enrollment content catalog (FR-012). Replaces the hardcoded
+-- MANDATORY_MODULES/PATHWAY_MODULES dict from ADR-006 — see ADR-010.
+
+create table if not exists program_modules (
+    id uuid primary key default gen_random_uuid(),
+    pathway text, -- null for mandatory (pathway-agnostic) modules
+    module_name text not null,
+    module_type text not null check (module_type in ('pathway', 'mandatory'))
+);

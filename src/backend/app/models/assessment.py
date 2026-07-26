@@ -16,6 +16,16 @@ class Question(BaseModel):
     pathway_weights: dict[Pathway, float]
 
 
+class QuestionRequest(BaseModel):
+    text: str
+    pathway_weights: dict[Pathway, float]
+
+
+class QuestionUpdateRequest(BaseModel):
+    text: str | None = None
+    pathway_weights: dict[Pathway, float] | None = None
+
+
 class AnswerSubmission(BaseModel):
     question_id: str
     response_value: float = Field(ge=1, le=5, description="Likert-scale response, 1-5")

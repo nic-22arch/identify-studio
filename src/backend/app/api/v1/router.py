@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
+    admin_content,
     admin_users,
     assessments,
     auth,
@@ -18,3 +19,4 @@ router.include_router(dashboard.router)
 router.include_router(parent.router)
 router.include_router(mentor.router)
 router.include_router(admin_users.router)
+router.include_router(admin_content.router)

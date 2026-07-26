@@ -73,7 +73,13 @@ flowchart LR
 
 **Admin user management** (FR-011, introduced this sprint): no new tables — operates directly on Supabase Auth users via `admin_client.auth.admin` (`app/services/admin_user_service.py`), the same GoTrue admin API ADR-003 introduced for scoped logout.
 
-**Not yet modeled** (needed for FR-012/FR-013): admin-managed content/curricula/scheduling, notifications.
+**Admin content & schedule management** (FR-012, introduced this sprint): admin creates `mentor_sessions` (with a double-booking check, see ADR-011), authors the `questions` bank, and manages the `program_modules` catalog that replaced ADR-006's hardcoded dict (see ADR-010).
+
+| Table | Key columns | Notes |
+|-------|------------|-------|
+| `program_modules` | `id`, `pathway (nullable)`, `module_name`, `module_type (pathway\|mandatory)` | `pathway` is null for mandatory (pathway-agnostic) modules |
+
+**Not yet modeled** (needed for FR-013): notifications.
 
 ## 5. API/interface design
 
@@ -101,6 +107,11 @@ Mounted under `/api/v1`. Endpoints marked with a role require `app/dependencies.
 | POST | `/admin/users` | admin | Create a user with any role (the mentor/admin provisioning path from ADR-007) |
 | PATCH | `/admin/users/{id}` | admin | Edit a user's `full_name`/`role` |
 | POST | `/admin/users/{id}/deactivate` | admin | Reversible ban (see ADR-009), not delete |
+| POST | `/admin/sessions` | admin | Schedule a mentor session; 409 if mentor/venue double-booked (US-008, ADR-011) |
+| POST | `/admin/questions` | admin | Author a new question |
+| PATCH | `/admin/questions/{id}` | admin | Edit an existing question |
+| GET/POST | `/admin/program-modules` | admin | List / create catalog entries (ADR-010) |
+| PATCH/DELETE | `/admin/program-modules/{id}` | admin | Edit / remove a catalog entry |
 
 Request/response shapes are defined as Pydantic models under `app/models/` and enforced by FastAPI's automatic validation (422 on bad input, documented FR/NFR acceptance evidence relies on this).
 
@@ -151,10 +162,10 @@ Request/response shapes are defined as Pydantic models under `app/models/` and e
 
 ### ADR-006: Placeholder enrollment module catalog
 
-- Status: Proposed
-- Context: FR-005 requires enrolling a student in a program (digital lessons, live coaching, physical classes) based on their pathway, and FR-006 requires every student to get Public Speaking / Emotional Intelligence / Professional Ethics regardless of pathway. The actual content catalog is owned by FR-012 (admin-managed content/curricula), which hasn't been built yet.
+- Status: Superseded by ADR-010
+- Context: FR-005 requires enrolling a student in a program (digital lessons, live coaching, physical classes) based on their pathway, and FR-006 requires every student to get Public Speaking / Emotional Intelligence / Professional Ethics regardless of pathway. The actual content catalog is owned by FR-012 (admin-managed content/curricula), which hadn't been built yet at the time.
 - Decision: Auto-create an `enrollments` row plus a small hardcoded set of `enrollment_modules` (`app/services/assessment_service.py::MANDATORY_MODULES`, `PATHWAY_MODULES`) when an attempt is finalized, so FR-005/006/007 and the dashboard have something real to show now, following the same placeholder-and-swap pattern as ADR-004.
-- Consequences: The module names/counts here are not the client's real curriculum. Once FR-012 (admin content management) exists, `PATHWAY_MODULES` should be replaced by a lookup against admin-managed content rather than a hardcoded dict, without changing the `enrollments`/`enrollment_modules` schema or the dashboard API shape.
+- Consequences: The module names/counts were not the client's real curriculum. This has now been replaced — see ADR-010.
 
 ### ADR-007: Role-based access control — self-registration limited to student/parent
 
@@ -176,3 +187,17 @@ Request/response shapes are defined as Pydantic models under `app/models/` and e
 - Context: FR-011 requires admins to be able to deactivate a user account. The Supabase GoTrue admin API (`admin_client.auth.admin`, already introduced in ADR-003) supports both `delete_user` (permanent) and `update_user_by_id(uid, {"ban_duration": ...})` (blocks login, reversible, data retained).
 - Decision: `POST /admin/users/{id}/deactivate` bans the account (`ban_duration: "876000h"`, ~100 years — GoTrue has no true "indefinite" value) rather than deleting it. Banned users already fail `get_current_user`'s token validation (`app/dependencies.py`) since Supabase rejects a banned user's session at the Auth layer — no extra check needed there.
 - Consequences: Deactivated accounts and their data (assessment results, enrollment, session history) are retained, not erased — appropriate given the data belongs mostly to minors (NFR-005) and accidental deactivation shouldn't mean data loss. There's no `POST /admin/users/{id}/reactivate` endpoint yet (would need `ban_duration: "0s"`) — worth adding once needed rather than speculatively now.
+
+### ADR-010: Admin-managed program module catalog replaces the hardcoded dict
+
+- Status: Accepted
+- Context: ADR-006 shipped a hardcoded `MANDATORY_MODULES`/`PATHWAY_MODULES` dict in `assessment_service.py` as a placeholder, explicitly flagging it should be replaced once FR-012 (admin content management) existed. That's now the case.
+- Decision: New `program_modules` table (`id`, `pathway` nullable, `module_name`, `module_type`), managed via `GET/POST/PATCH/DELETE /admin/program-modules` (`app/services/program_module_service.py`). `_enroll_student` (`app/services/assessment_service.py`) now queries this table (mandatory rows + rows matching the student's primary pathway) instead of the hardcoded dict. The `enrollments`/`enrollment_modules` schema and the dashboard API shape are unchanged, exactly as ADR-006 anticipated.
+- Consequences: An admin must seed `program_modules` before enrollments will show any modules — if the table is empty, `_enroll_student` now creates zero `enrollment_modules` rows (rather than always guaranteeing 3 mandatory + 1 pathway module as the old hardcoded dict did). This is a real, if minor, new operational dependency worth remembering when standing up a fresh Supabase project.
+
+### ADR-011: Fixed 60-minute session duration for double-booking checks
+
+- Status: Proposed
+- Context: US-008 requires the system to "prevent double-booking a mentor or venue for overlapping times," but `mentor_sessions` only stores a `scheduled_at` timestamp, not a duration or end time — nothing in the requirements specifies how long a session runs.
+- Decision: `app/services/mentor_service.py::find_overlap` assumes a fixed `SESSION_DURATION_MINUTES = 60` for every session when checking for overlaps against the same mentor or venue; cancelled sessions are excluded from the check. Kept as a pure, no-IO function (`tests/test_mentor_scheduling.py`) so the conflict logic is fully unit-tested without Supabase.
+- Consequences: If Passionate Potential runs sessions of varying length, this will under- or over-flag conflicts. Adding a `duration_minutes` column to `mentor_sessions` and threading it through `find_overlap` is a small, contained follow-up once real session-length data is known — it doesn't require a different design, just a parameter instead of a constant.

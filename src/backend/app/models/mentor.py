@@ -1,3 +1,4 @@
+from datetime import datetime
 from enum import StrEnum
 
 from pydantic import BaseModel
@@ -9,11 +10,18 @@ class SessionStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class CreateSessionRequest(BaseModel):
+    mentor_id: str
+    student_id: str
+    scheduled_at: datetime
+    venue: str | None = None
+
+
 class MentorSession(BaseModel):
     id: str
     mentor_id: str
     student_id: str
-    scheduled_at: str
+    scheduled_at: datetime
     venue: str | None = None
     status: SessionStatus
 
