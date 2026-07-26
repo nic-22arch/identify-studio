@@ -62,3 +62,23 @@ create table if not exists parent_links (
     created_at timestamptz not null default now(),
     unique (parent_id, student_id)
 );
+
+-- Mentor schedule + notes (FR-009/010). Sessions are created by admin scheduling (FR-012);
+-- mentors only read/update their own.
+
+create table if not exists mentor_sessions (
+    id uuid primary key default gen_random_uuid(),
+    mentor_id uuid not null references auth.users (id),
+    student_id uuid not null references auth.users (id),
+    scheduled_at timestamptz not null,
+    venue text,
+    status text not null default 'scheduled' check (status in ('scheduled', 'completed', 'cancelled'))
+);
+
+create table if not exists session_notes (
+    id uuid primary key default gen_random_uuid(),
+    session_id uuid not null references mentor_sessions (id),
+    mentor_id uuid not null references auth.users (id),
+    note_text text not null,
+    created_at timestamptz not null default now()
+);

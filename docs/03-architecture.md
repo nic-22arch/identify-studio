@@ -64,7 +64,14 @@ flowchart LR
 |-------|------------|-------|
 | `parent_links` | `id`, `parent_id (FK)`, `student_id (FK)`, `created_at` | Created by an admin (see ADR-008), not self-service |
 
-**Not yet modeled** (needed for FR-009 through FR-013): mentor session/schedule, mentor performance notes, admin-managed content/curricula, notifications.
+**Mentor domain** (FR-009/010, introduced this sprint): sessions are created by admin scheduling (FR-012, Part 4) — mentors only read/update their own.
+
+| Table | Key columns | Notes |
+|-------|------------|-------|
+| `mentor_sessions` | `id`, `mentor_id (FK)`, `student_id (FK)`, `scheduled_at`, `venue`, `status (scheduled\|completed\|cancelled)` | |
+| `session_notes` | `id`, `session_id (FK)`, `mentor_id (FK)`, `note_text`, `created_at` | |
+
+**Not yet modeled** (needed for FR-011 through FR-013): admin-managed users/content/curricula, notifications.
 
 ## 5. API/interface design
 
@@ -85,6 +92,9 @@ Mounted under `/api/v1`. Endpoints marked with a role require `app/dependencies.
 | POST | `/admin/parent-links` | admin | Link a parent account to a student account (FR-008) |
 | GET | `/parent/students` | parent | Students linked to the authenticated parent |
 | GET | `/parent/students/{id}/dashboard` | parent | Read-only dashboard for a linked student only (403 if not linked) |
+| GET | `/mentor/sessions` | mentor | The authenticated mentor's own sessions |
+| POST | `/mentor/sessions/{id}/complete` | mentor | Mark a session complete (FR-009; 403 if not the caller's session) |
+| POST | `/mentor/sessions/{id}/notes` | mentor | Record a performance note on a session (FR-010) |
 
 Request/response shapes are defined as Pydantic models under `app/models/` and enforced by FastAPI's automatic validation (422 on bad input, documented FR/NFR acceptance evidence relies on this).
 
