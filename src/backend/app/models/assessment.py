@@ -1,0 +1,37 @@
+from enum import StrEnum
+
+from pydantic import BaseModel, Field
+
+
+class Pathway(StrEnum):
+    SMET = "smet"
+    MUSIC_CREATIVE_ARTS = "music_creative_arts"
+    MOVEMENT = "movement"
+    ACADEMIC_EXCELLENCE = "academic_excellence"
+
+
+class Question(BaseModel):
+    id: str
+    text: str
+    pathway_weights: dict[Pathway, float]
+
+
+class AnswerSubmission(BaseModel):
+    question_id: str
+    response_value: float = Field(ge=1, le=5, description="Likert-scale response, 1-5")
+
+
+class SubmitAnswersRequest(BaseModel):
+    answers: list[AnswerSubmission]
+
+
+class PathwayScore(BaseModel):
+    pathway: Pathway
+    percentage: float
+
+
+class AssessmentResult(BaseModel):
+    attempt_id: str
+    scores: list[PathwayScore]
+    primary_pathway: Pathway
+    secondary_strengths: list[Pathway]
