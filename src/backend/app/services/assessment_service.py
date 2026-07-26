@@ -10,6 +10,16 @@ from app.models.assessment import (
 from app.services.scoring_service import score_assessment
 from supabase import Client
 
+MANDATORY_MODULES = ("Public Speaking", "Emotional Intelligence", "Professional Ethics")
+
+# Placeholder module catalog per pathway (ADR-006) — pending FR-012 admin content management.
+PATHWAY_MODULES: dict[Pathway, tuple[str, ...]] = {
+    Pathway.SMET: ("Coding & Robotics Fundamentals",),
+    Pathway.MUSIC_AND_MOVEMENT: ("Music & Movement Foundations",),
+    Pathway.ACADEMIA: ("Academic Excellence Coaching",),
+    Pathway.CREATIVE_ART: ("Creative Art Studio",),
+}
+
 
 def list_questions(client: Client) -> list[Question]:
     response = client.table("questions").select("*").execute()
@@ -43,6 +53,13 @@ def submit_answers(client: Client, attempt_id: str, answers: list[AnswerSubmissi
 
 
 def finalize_attempt(client: Client, attempt_id: str) -> AssessmentResult:
+    attempt_response = client.table("assessment_attempts").select("*").eq("id", attempt_id).execute()
+    if not attempt_response.data:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Assessment attempt not found."
+        )
+    student_id = attempt_response.data[0]["student_id"]
+
     answers_response = (
         client.table("assessment_answers").select("*").eq("attempt_id", attempt_id).execute()
     )
@@ -64,10 +81,37 @@ def finalize_attempt(client: Client, attempt_id: str) -> AssessmentResult:
     }
     client.table("assessment_results").insert(result_row).execute()
     client.table("assessment_attempts").update({"status": "completed"}).eq("id", attempt_id).execute()
+    _enroll_student(client, student_id, attempt_id, primary)
 
     return AssessmentResult(
         attempt_id=attempt_id, scores=scores, primary_pathway=primary, secondary_strengths=secondary
     )
+
+
+def _enroll_student(client: Client, student_id: str, attempt_id: str, primary_pathway: Pathway) -> dict:
+    """Auto-enrolls the student in their recommended program (FR-005/006), per UC-001's postcondition."""
+    enrollment_response = (
+        client.table("enrollments")
+        .insert(
+            {
+                "student_id": student_id,
+                "attempt_id": attempt_id,
+                "primary_pathway": primary_pathway.value,
+            }
+        )
+        .execute()
+    )
+    enrollment = enrollment_response.data[0]
+
+    module_rows = [
+        {"enrollment_id": enrollment["id"], "module_name": name, "module_type": "mandatory"}
+        for name in MANDATORY_MODULES
+    ] + [
+        {"enrollment_id": enrollment["id"], "module_name": name, "module_type": "pathway"}
+        for name in PATHWAY_MODULES[primary_pathway]
+    ]
+    client.table("enrollment_modules").insert(module_rows).execute()
+    return enrollment
 
 
 def get_result(client: Client, attempt_id: str) -> AssessmentResult:

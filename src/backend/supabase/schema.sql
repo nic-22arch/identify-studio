@@ -33,3 +33,22 @@ create table if not exists assessment_results (
     secondary_strengths text[] not null default '{}',
     computed_at timestamptz not null default now()
 );
+
+-- Enrollment domain (FR-005/006/007). Created automatically when an attempt is finalized
+-- (see app/services/assessment_service.py::finalize_attempt) — not a separate user action.
+
+create table if not exists enrollments (
+    id uuid primary key default gen_random_uuid(),
+    student_id uuid not null references auth.users (id),
+    attempt_id uuid not null unique references assessment_attempts (id),
+    primary_pathway text not null,
+    enrolled_at timestamptz not null default now()
+);
+
+create table if not exists enrollment_modules (
+    id uuid primary key default gen_random_uuid(),
+    enrollment_id uuid not null references enrollments (id),
+    module_name text not null,
+    module_type text not null check (module_type in ('pathway', 'mandatory')),
+    status text not null default 'not_started' check (status in ('not_started', 'in_progress', 'completed'))
+);
