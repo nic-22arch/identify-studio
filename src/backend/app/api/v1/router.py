@@ -1,6 +1,14 @@
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import assessments, auth, dashboard, health, mentor, parent
+from app.api.v1.endpoints import (
+    admin_users,
+    assessments,
+    auth,
+    dashboard,
+    health,
+    mentor,
+    parent,
+)
 
 router = APIRouter(prefix="/api/v1")
 router.include_router(health.router)
@@ -9,3 +17,4 @@ router.include_router(assessments.router)
 router.include_router(dashboard.router)
 router.include_router(parent.router)
 router.include_router(mentor.router)
+router.include_router(admin_users.router)

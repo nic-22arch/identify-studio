@@ -71,7 +71,9 @@ flowchart LR
 | `mentor_sessions` | `id`, `mentor_id (FK)`, `student_id (FK)`, `scheduled_at`, `venue`, `status (scheduled\|completed\|cancelled)` | |
 | `session_notes` | `id`, `session_id (FK)`, `mentor_id (FK)`, `note_text`, `created_at` | |
 
-**Not yet modeled** (needed for FR-011 through FR-013): admin-managed users/content/curricula, notifications.
+**Admin user management** (FR-011, introduced this sprint): no new tables — operates directly on Supabase Auth users via `admin_client.auth.admin` (`app/services/admin_user_service.py`), the same GoTrue admin API ADR-003 introduced for scoped logout.
+
+**Not yet modeled** (needed for FR-012/FR-013): admin-managed content/curricula/scheduling, notifications.
 
 ## 5. API/interface design
 
@@ -95,6 +97,10 @@ Mounted under `/api/v1`. Endpoints marked with a role require `app/dependencies.
 | GET | `/mentor/sessions` | mentor | The authenticated mentor's own sessions |
 | POST | `/mentor/sessions/{id}/complete` | mentor | Mark a session complete (FR-009; 403 if not the caller's session) |
 | POST | `/mentor/sessions/{id}/notes` | mentor | Record a performance note on a session (FR-010) |
+| GET | `/admin/users` | admin | List users, optional `role` filter |
+| POST | `/admin/users` | admin | Create a user with any role (the mentor/admin provisioning path from ADR-007) |
+| PATCH | `/admin/users/{id}` | admin | Edit a user's `full_name`/`role` |
+| POST | `/admin/users/{id}/deactivate` | admin | Reversible ban (see ADR-009), not delete |
 
 Request/response shapes are defined as Pydantic models under `app/models/` and enforced by FastAPI's automatic validation (422 on bad input, documented FR/NFR acceptance evidence relies on this).
 
@@ -163,3 +169,10 @@ Request/response shapes are defined as Pydantic models under `app/models/` and e
 - Context: FR-008 requires a parent to be "linked" to a student, but doesn't specify the mechanism, and there's no invite-code/consent-token infrastructure anywhere in this codebase to build a self-service parent-initiated link safely.
 - Decision: `parent_links` rows are created by an admin (`POST /admin/parent-links`, `require_role(Role.ADMIN)`), matching FR-011's "onboard... parents" framing rather than inventing an unspecified flow. Parents only get read access (`GET /parent/students`, `GET /parent/students/{id}/dashboard`) — there is no parent-facing write endpoint of any kind, so FR-008's "read-only" requirement holds by construction, not by convention.
 - Consequences: Every parent-student relationship requires manual admin action to set up — no self-service parent onboarding yet. If the client wants parents to self-link (e.g. via an invite code shared by the school), that needs its own design pass and likely ties into FR-001's still-unimplemented parental-consent capture.
+
+### ADR-009: Admin "deactivate" is a reversible ban, not delete
+
+- Status: Accepted
+- Context: FR-011 requires admins to be able to deactivate a user account. The Supabase GoTrue admin API (`admin_client.auth.admin`, already introduced in ADR-003) supports both `delete_user` (permanent) and `update_user_by_id(uid, {"ban_duration": ...})` (blocks login, reversible, data retained).
+- Decision: `POST /admin/users/{id}/deactivate` bans the account (`ban_duration: "876000h"`, ~100 years — GoTrue has no true "indefinite" value) rather than deleting it. Banned users already fail `get_current_user`'s token validation (`app/dependencies.py`) since Supabase rejects a banned user's session at the Auth layer — no extra check needed there.
+- Consequences: Deactivated accounts and their data (assessment results, enrollment, session history) are retained, not erased — appropriate given the data belongs mostly to minors (NFR-005) and accidental deactivation shouldn't mean data loss. There's no `POST /admin/users/{id}/reactivate` endpoint yet (would need `ban_duration: "0s"`) — worth adding once needed rather than speculatively now.
