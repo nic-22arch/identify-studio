@@ -7,6 +7,7 @@ from app.models.assessment import (
     PathwayScore,
     Question,
 )
+from app.services import notification_service
 from app.services.scoring_service import score_assessment
 from supabase import Client
 
@@ -101,6 +102,12 @@ def finalize_attempt(client: Client, attempt_id: str) -> AssessmentResult:
     client.table("assessment_results").insert(result_row).execute()
     client.table("assessment_attempts").update({"status": "completed"}).eq("id", attempt_id).execute()
     _enroll_student(client, student_id, attempt_id, primary)
+    notification_service.notify(
+        client,
+        student_id,
+        "assessment_scored",
+        f"Your IDENTIFY Assessment has been scored — primary pathway: {primary.value}.",
+    )
 
     return AssessmentResult(
         attempt_id=attempt_id, scores=scores, primary_pathway=primary, secondary_strengths=secondary
@@ -147,6 +154,12 @@ def _enroll_student(client: Client, student_id: str, attempt_id: str, primary_pa
     ]
     if module_rows:
         client.table("enrollment_modules").insert(module_rows).execute()
+    notification_service.notify(
+        client,
+        student_id,
+        "enrollment_created",
+        f"You've been enrolled in your personalized {primary_pathway.value} program.",
+    )
     return enrollment
 
 

@@ -79,7 +79,13 @@ flowchart LR
 |-------|------------|-------|
 | `program_modules` | `id`, `pathway (nullable)`, `module_name`, `module_type (pathway\|mandatory)` | `pathway` is null for mandatory (pathway-agnostic) modules |
 
-**Not yet modeled** (needed for FR-013): notifications.
+**Notifications** (FR-013, introduced this sprint): in-app only for now — see ADR-012.
+
+| Table | Key columns | Notes |
+|-------|------------|-------|
+| `notifications` | `id`, `user_id (FK)`, `event_type`, `message`, `created_at`, `read_at (nullable)` | Written by `app/services/notification_service.py::notify`, called from `finalize_attempt` (assessment scored) and `_enroll_student` (enrollment created) |
+
+**Not yet modeled**: everything else needed for FR-001 through FR-013 is now represented in some form; remaining gaps are refinements (role/consent capture at registration, real scoring/pathway rubric, real curriculum content, push/email delivery) rather than missing domains — see the "Proposed" ADRs above for what's still provisional.
 
 ## 5. API/interface design
 
@@ -112,6 +118,7 @@ Mounted under `/api/v1`. Endpoints marked with a role require `app/dependencies.
 | PATCH | `/admin/questions/{id}` | admin | Edit an existing question |
 | GET/POST | `/admin/program-modules` | admin | List / create catalog entries (ADR-010) |
 | PATCH/DELETE | `/admin/program-modules/{id}` | admin | Edit / remove a catalog entry |
+| GET | `/notifications` | any authenticated user | The caller's own in-app notifications, newest first (FR-013, ADR-012) |
 
 Request/response shapes are defined as Pydantic models under `app/models/` and enforced by FastAPI's automatic validation (422 on bad input, documented FR/NFR acceptance evidence relies on this).
 
@@ -201,3 +208,10 @@ Request/response shapes are defined as Pydantic models under `app/models/` and e
 - Context: US-008 requires the system to "prevent double-booking a mentor or venue for overlapping times," but `mentor_sessions` only stores a `scheduled_at` timestamp, not a duration or end time — nothing in the requirements specifies how long a session runs.
 - Decision: `app/services/mentor_service.py::find_overlap` assumes a fixed `SESSION_DURATION_MINUTES = 60` for every session when checking for overlaps against the same mentor or venue; cancelled sessions are excluded from the check. Kept as a pure, no-IO function (`tests/test_mentor_scheduling.py`) so the conflict logic is fully unit-tested without Supabase.
 - Consequences: If Passionate Potential runs sessions of varying length, this will under- or over-flag conflicts. Adding a `duration_minutes` column to `mentor_sessions` and threading it through `find_overlap` is a small, contained follow-up once real session-length data is known — it doesn't require a different design, just a parameter instead of a constant.
+
+### ADR-012: In-app notifications only — push/email are placeholder hooks
+
+- Status: Proposed
+- Context: FR-013 asks for push (Expo) and email notifications on key events. No push or email provider is configured anywhere in this repo (`requirements.txt`, `.env.example`) — that's an external dependency requiring an account/API key, like the still-open Supabase project itself.
+- Decision: `app/services/notification_service.py::notify` always writes a real `notifications` row (in-app, queryable via `GET /notifications`) and calls two no-op placeholder functions, `_send_push_placeholder`/`_send_email_placeholder`, so the call sites and event data are already correct once a provider is chosen — swapping the placeholders for real Expo/email calls won't require touching `finalize_attempt` or `_enroll_student`. Wired into the two events that happen synchronously within a request: assessment scored and enrollment created.
+- Consequences: "Upcoming session" reminders (also listed under FR-013) are explicitly **not** implemented — they're time-based, not triggered by a request, and this backend has no scheduled-job/cron infrastructure to fire them. Real push/email delivery and session reminders are both tracked follow-ups, not silently dropped.

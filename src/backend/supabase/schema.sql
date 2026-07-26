@@ -92,3 +92,15 @@ create table if not exists program_modules (
     module_name text not null,
     module_type text not null check (module_type in ('pathway', 'mandatory'))
 );
+
+-- In-app notifications (FR-013). Push/email are placeholder hooks pending provider
+-- selection (see ADR-012) — this table is the only real delivery channel for now.
+
+create table if not exists notifications (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references auth.users (id),
+    event_type text not null,
+    message text not null,
+    created_at timestamptz not null default now(),
+    read_at timestamptz
+);
