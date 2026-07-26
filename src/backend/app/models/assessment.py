@@ -5,9 +5,9 @@ from pydantic import BaseModel, Field
 
 class Pathway(StrEnum):
     SMET = "smet"
-    MUSIC_CREATIVE_ARTS = "music_creative_arts"
-    MOVEMENT = "movement"
-    ACADEMIC_EXCELLENCE = "academic_excellence"
+    MUSIC_AND_MOVEMENT = "music_and_movement"
+    ACADEMIA = "academia"
+    CREATIVE_ART = "creative_art"
 
 
 class Question(BaseModel):

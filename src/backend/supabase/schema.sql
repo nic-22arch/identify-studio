@@ -1,0 +1,35 @@
+-- IDENTIFYHub assessment domain schema (FR-002/003/004).
+-- Apply against a real Supabase project's SQL editor once one exists (see docs/03-architecture.md, Section 2).
+-- Identity/roles live in Supabase Auth (auth.users) and are not defined here.
+
+create table if not exists questions (
+    id uuid primary key default gen_random_uuid(),
+    text text not null,
+    pathway_weights jsonb not null -- e.g. {"smet": 1.0, "creative_art": 0.0, ...}
+);
+
+create table if not exists assessment_attempts (
+    id uuid primary key default gen_random_uuid(),
+    student_id uuid not null references auth.users (id),
+    status text not null default 'in_progress' check (status in ('in_progress', 'completed')),
+    started_at timestamptz not null default now(),
+    completed_at timestamptz
+);
+
+create table if not exists assessment_answers (
+    attempt_id uuid not null references assessment_attempts (id),
+    question_id uuid not null references questions (id),
+    response_value numeric not null check (response_value between 1 and 5),
+    primary key (attempt_id, question_id)
+);
+
+create table if not exists assessment_results (
+    attempt_id uuid primary key references assessment_attempts (id),
+    smet_score numeric not null,
+    music_and_movement_score numeric not null,
+    academia_score numeric not null,
+    creative_art_score numeric not null,
+    primary_pathway text not null,
+    secondary_strengths text[] not null default '{}',
+    computed_at timestamptz not null default now()
+);
