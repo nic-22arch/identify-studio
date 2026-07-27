@@ -1,0 +1,59 @@
+def test_register_with_short_password_returns_422(client):
+    response = client.post(
+        "/api/v1/auth/register",
+        json={"email": "a@example.com", "password": "short", "full_name": "A"},
+    )
+    assert response.status_code == 422
+
+
+def test_register_success_returns_201(client):
+    response = client.post(
+        "/api/v1/auth/register",
+        json={"email": "new@example.com", "password": "longenough", "full_name": "New User"},
+    )
+    assert response.status_code == 201
+    body = response.json()
+    assert body["access_token"] == "fake-access-token"
+    assert body["user"]["email"] == "new@example.com"
+    assert body["user"]["full_name"] == "New User"
+
+
+def test_register_duplicate_email_returns_400(client):
+    payload = {"email": "dup@example.com", "password": "longenough", "full_name": "Dup"}
+    client.post("/api/v1/auth/register", json=payload)
+    response = client.post("/api/v1/auth/register", json=payload)
+    assert response.status_code == 400
+
+
+def test_login_success_returns_200(client):
+    payload = {"email": "login@example.com", "password": "longenough", "full_name": "Login User"}
+    client.post("/api/v1/auth/register", json=payload)
+
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": payload["email"], "password": payload["password"]},
+    )
+    assert response.status_code == 200
+    assert response.json()["access_token"] == "fake-access-token"
+
+
+def test_login_invalid_credentials_returns_401(client):
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": "nouser@example.com", "password": "wrongpass"},
+    )
+    assert response.status_code == 401
+
+
+def test_logout_without_bearer_token_returns_401(client):
+    response = client.post("/api/v1/auth/logout")
+    assert response.status_code == 401
+
+
+def test_logout_with_bearer_token_returns_200(client, fake_supabase_client):
+    response = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": "Bearer fake-access-token"},
+    )
+    assert response.status_code == 200
+    assert fake_supabase_client.auth.signed_out_tokens == ["fake-access-token"]

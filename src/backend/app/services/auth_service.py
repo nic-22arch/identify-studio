@@ -38,8 +38,8 @@ def login_user(client: Client, email: str, password: str) -> dict:
     }
 
 
-def logout_user(client: Client, access_token: str) -> None:
+def logout_user(admin_client: Client, access_token: str) -> None:
     try:
-        client.auth.sign_out()
+        admin_client.auth.admin.sign_out(access_token)
     except Exception as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc

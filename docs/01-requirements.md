@@ -18,7 +18,7 @@ The platform serves students, parents, mentors, administrators, and the client o
 **Stack:** 
 - React (web)
 - React Native + Expo (mobile) 
-- Next.js (backend) 
+- FastAPI (backend) 
 - Supabase PostgreSQL (database)
 - Supabase Auth (authentication)
 - Supabase Storage (files)
