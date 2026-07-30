@@ -7,7 +7,9 @@ from app.models.mentor import (
     MentorSession,
     SessionNote,
     SessionStatus,
+    UpdateSessionRequest,
 )
+from app.services import notification_service
 from supabase import Client
 
 SESSION_DURATION_MINUTES = 60
@@ -68,6 +70,75 @@ def create_session(client: Client, body: CreateSessionRequest) -> MentorSession:
         .execute()
     )
     return MentorSession(**response.data[0])
+
+
+def _get_session(client: Client, session_id: str) -> dict:
+    response = client.table("mentor_sessions").select("*").eq("id", session_id).execute()
+    if not response.data:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found.")
+    return response.data[0]
+
+
+def update_session(
+    client: Client, session_id: str, body: UpdateSessionRequest
+) -> MentorSession:
+    session = _get_session(client, session_id)
+    updates: dict = {}
+    new_scheduled_at = body.scheduled_at or datetime.fromisoformat(session["scheduled_at"])
+    new_venue = body.venue if body.venue is not None else session["venue"]
+
+    if body.scheduled_at is not None or body.venue is not None:
+        all_sessions_response = client.table("mentor_sessions").select("*").execute()
+        others = [MentorSession(**row) for row in all_sessions_response.data if row["id"] != session_id]
+        conflict = find_overlap(others, session["mentor_id"], new_venue, new_scheduled_at)
+        if conflict is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Mentor or venue already booked (conflicts with {conflict.id}).",
+            )
+        if body.scheduled_at is not None:
+            updates["scheduled_at"] = body.scheduled_at.isoformat()
+        if body.venue is not None:
+            updates["venue"] = body.venue
+
+    if not updates:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No fields to update.")
+
+    response = (
+        client.table("mentor_sessions").update(updates).eq("id", session_id).execute()
+    )
+    notification_service.notify(
+        client,
+        session["mentor_id"],
+        "session_rescheduled",
+        f"Session {session_id} was rescheduled by an administrator.",
+    )
+    notification_service.notify(
+        client,
+        session["student_id"],
+        "session_rescheduled",
+        f"Your session {session_id} was rescheduled.",
+    )
+    return MentorSession(**response.data[0])
+
+
+def cancel_session(client: Client, session_id: str) -> None:
+    session = _get_session(client, session_id)
+    client.table("mentor_sessions").update({"status": SessionStatus.CANCELLED.value}).eq(
+        "id", session_id
+    ).execute()
+    notification_service.notify(
+        client,
+        session["mentor_id"],
+        "session_cancelled",
+        f"Session {session_id} was cancelled by an administrator.",
+    )
+    notification_service.notify(
+        client,
+        session["student_id"],
+        "session_cancelled",
+        f"Your session {session_id} was cancelled.",
+    )
 
 
 def _get_owned_session(client: Client, session_id: str, mentor_id: str) -> dict:

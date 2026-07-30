@@ -93,6 +93,26 @@ create table if not exists program_modules (
     module_type text not null check (module_type in ('pathway', 'mandatory'))
 );
 
+-- Lessons inside a program module (FR-005 "digital lessons"; FR-012 admin content management).
+-- enrollment_lessons per-student instances mirror enrollment_modules and let US-003's
+-- "completed vs. upcoming lessons" render.
+
+create table if not exists lessons (
+    id uuid primary key default gen_random_uuid(),
+    module_id uuid not null references program_modules (id) on delete cascade,
+    title text not null,
+    content_url text,
+    order_index int not null default 0
+);
+
+create table if not exists enrollment_lessons (
+    id uuid primary key default gen_random_uuid(),
+    enrollment_module_id uuid not null references enrollment_modules (id) on delete cascade,
+    lesson_id uuid not null references lessons (id),
+    title text not null, -- denormalized snapshot at enrollment time, mirroring enrollment_modules.module_name
+    status text not null default 'not_started' check (status in ('not_started', 'in_progress', 'completed'))
+);
+
 -- In-app notifications (FR-013). Push/email are placeholder hooks pending provider
 -- selection (see ADR-012) — this table is the only real delivery channel for now.
 

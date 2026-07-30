@@ -1,7 +1,12 @@
 from fastapi import APIRouter, Depends, status
 
 from app.dependencies import get_current_user_id, get_supabase_client
-from app.models.assessment import AssessmentResult, Question, SubmitAnswersRequest
+from app.models.assessment import (
+    AssessmentResult,
+    CurrentAttempt,
+    Question,
+    SubmitAnswersRequest,
+)
 from app.services import assessment_service
 from supabase import Client
 
@@ -19,6 +24,14 @@ def start_assessment(
     client: Client = Depends(get_supabase_client),
 ) -> dict:
     return assessment_service.start_attempt(client, student_id)
+
+
+@router.get("/current", response_model=CurrentAttempt)
+def get_current_attempt(
+    student_id: str = Depends(get_current_user_id),
+    client: Client = Depends(get_supabase_client),
+) -> CurrentAttempt:
+    return assessment_service.get_current_attempt(client, student_id)
 
 
 @router.post("/{attempt_id}/answers", status_code=status.HTTP_204_NO_CONTENT)
