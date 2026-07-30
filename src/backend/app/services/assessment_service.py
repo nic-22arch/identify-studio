@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from fastapi import HTTPException, status
 
 from app.models.assessment import (
@@ -130,7 +132,10 @@ def finalize_attempt(client: Client, attempt_id: str) -> AssessmentResult:
         "secondary_strengths": [pathway.value for pathway in secondary],
     }
     client.table("assessment_results").insert(result_row).execute()
-    client.table("assessment_attempts").update({"status": "completed"}).eq("id", attempt_id).execute()
+    # completed_at is what the dashboard orders by when picking a student's latest result.
+    client.table("assessment_attempts").update(
+        {"status": "completed", "completed_at": datetime.now(UTC).isoformat()}
+    ).eq("id", attempt_id).execute()
     _enroll_student(client, student_id, attempt_id, primary)
     notification_service.notify(
         client,
