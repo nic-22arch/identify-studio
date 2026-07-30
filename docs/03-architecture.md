@@ -44,30 +44,81 @@ flowchart LR
 
 | Table | Key columns | Notes |
 |-------|------------|-------|
-| `questions` | `id`, `text`, `pathway_weights (jsonb)` | Maps a question to a weight per pathway (SMET / Music & Creative Arts / Movement / Academic Excellence) |
+| `questions` | `id`, `text`, `pathway_weights (jsonb)` | Maps a question to a weight per pathway (SMET / Music and Movement / Academia / Creative Art — see ADR-005) |
 | `assessment_attempts` | `id`, `student_id (FK → auth.users)`, `status`, `started_at`, `completed_at` | One row per assessment attempt |
 | `assessment_answers` | `attempt_id (FK)`, `question_id (FK)`, `response_value` | One row per answered question |
 | `assessment_results` | `attempt_id (FK)`, per-pathway percentage scores, `primary_pathway`, `secondary_strengths`, `computed_at` | Written once by the scoring service on submit |
 
 `Pathway` itself is a fixed 4-value enum in code (`app/models/assessment.py`), not a database table, since the four pathways are a stable part of the IDENTIFY Studio methodology.
 
-**Not yet modeled** (out of this sprint's scope, needed for FR-005 through FR-013): enrollments/programs, lesson/session schedules, mentor performance notes, parent↔student links, admin-managed content/curricula.
+**Enrollment domain** (FR-005/006/007, introduced this sprint): created automatically when an attempt is finalized (`app/services/assessment_service.py::finalize_attempt`), per UC-001's postcondition — not a separate user action.
+
+| Table | Key columns | Notes |
+|-------|------------|-------|
+| `enrollments` | `id`, `student_id (FK)`, `attempt_id (FK, unique)`, `primary_pathway`, `enrolled_at` | One per completed attempt |
+| `enrollment_modules` | `id`, `enrollment_id (FK)`, `module_name`, `module_type (pathway\|mandatory)`, `status` | Mandatory rows (Public Speaking, Emotional Intelligence, Professional Ethics — FR-006) plus a placeholder pathway-specific set (see ADR-006) |
+
+**Parent access** (FR-008, introduced this sprint):
+
+| Table | Key columns | Notes |
+|-------|------------|-------|
+| `parent_links` | `id`, `parent_id (FK)`, `student_id (FK)`, `created_at` | Created by an admin (see ADR-008), not self-service |
+
+**Mentor domain** (FR-009/010, introduced this sprint): sessions are created by admin scheduling (FR-012, Part 4) — mentors only read/update their own.
+
+| Table | Key columns | Notes |
+|-------|------------|-------|
+| `mentor_sessions` | `id`, `mentor_id (FK)`, `student_id (FK)`, `scheduled_at`, `venue`, `status (scheduled\|completed\|cancelled)` | |
+| `session_notes` | `id`, `session_id (FK)`, `mentor_id (FK)`, `note_text`, `created_at` | |
+
+**Admin user management** (FR-011, introduced this sprint): no new tables — operates directly on Supabase Auth users via `admin_client.auth.admin` (`app/services/admin_user_service.py`), the same GoTrue admin API ADR-003 introduced for scoped logout.
+
+**Admin content & schedule management** (FR-012, introduced this sprint): admin creates `mentor_sessions` (with a double-booking check, see ADR-011), authors the `questions` bank, and manages the `program_modules` catalog that replaced ADR-006's hardcoded dict (see ADR-010).
+
+| Table | Key columns | Notes |
+|-------|------------|-------|
+| `program_modules` | `id`, `pathway (nullable)`, `module_name`, `module_type (pathway\|mandatory)` | `pathway` is null for mandatory (pathway-agnostic) modules |
+
+**Notifications** (FR-013, introduced this sprint): in-app only for now — see ADR-012.
+
+| Table | Key columns | Notes |
+|-------|------------|-------|
+| `notifications` | `id`, `user_id (FK)`, `event_type`, `message`, `created_at`, `read_at (nullable)` | Written by `app/services/notification_service.py::notify`, called from `finalize_attempt` (assessment scored) and `_enroll_student` (enrollment created) |
+
+**Not yet modeled**: everything else needed for FR-001 through FR-013 is now represented in some form; remaining gaps are refinements (role/consent capture at registration, real scoring/pathway rubric, real curriculum content, push/email delivery) rather than missing domains — see the "Proposed" ADRs above for what's still provisional.
 
 ## 5. API/interface design
 
-Mounted under `/api/v1`:
+Mounted under `/api/v1`. Endpoints marked with a role require `app/dependencies.py::require_role`; unmarked ones only require a valid bearer token (`get_current_user_id`) or nothing.
 
-| Method | Path | Purpose |
-|--------|------|---------|
-| GET | `/health` | Liveness check |
-| POST | `/auth/register` | Create a Supabase Auth user (email, password, full name) |
-| POST | `/auth/login` | Exchange email/password for a Supabase session |
-| POST | `/auth/logout` | Bearer-token required; revokes that specific session via the service-role admin client |
-| GET | `/assessments/questions` | Fetch the active question bank |
-| POST | `/assessments` | Start an attempt for the authenticated student |
-| POST | `/assessments/{id}/answers` | Submit answers to an in-progress attempt |
-| POST | `/assessments/{id}/submit` | Finalize an attempt, run scoring, persist the result |
-| GET | `/assessments/{id}/result` | Return the scored result (primary pathway + secondary strengths) |
+| Method | Path | Role | Purpose |
+|--------|------|------|---------|
+| GET | `/health` | — | Liveness check |
+| POST | `/auth/register` | — | Create a Supabase Auth user (email, password, full name, role — student/parent only) |
+| POST | `/auth/login` | — | Exchange email/password for a Supabase session |
+| POST | `/auth/logout` | — | Bearer-token required; revokes that specific session via the service-role admin client |
+| GET | `/assessments/questions` | — | Fetch the active question bank |
+| POST | `/assessments` | student | Start an attempt for the authenticated student |
+| POST | `/assessments/{id}/answers` | — | Submit answers to an in-progress attempt |
+| POST | `/assessments/{id}/submit` | — | Finalize an attempt, run scoring, persist the result, auto-enroll the student |
+| GET | `/assessments/{id}/result` | — | Return the scored result (primary pathway + secondary strengths) |
+| GET | `/dashboard` | student | Authenticated student's latest result + enrollment + progress (FR-007) |
+| POST | `/admin/parent-links` | admin | Link a parent account to a student account (FR-008) |
+| GET | `/parent/students` | parent | Students linked to the authenticated parent |
+| GET | `/parent/students/{id}/dashboard` | parent | Read-only dashboard for a linked student only (403 if not linked) |
+| GET | `/mentor/sessions` | mentor | The authenticated mentor's own sessions |
+| POST | `/mentor/sessions/{id}/complete` | mentor | Mark a session complete (FR-009; 403 if not the caller's session) |
+| POST | `/mentor/sessions/{id}/notes` | mentor | Record a performance note on a session (FR-010) |
+| GET | `/admin/users` | admin | List users, optional `role` filter |
+| POST | `/admin/users` | admin | Create a user with any role (the mentor/admin provisioning path from ADR-007) |
+| PATCH | `/admin/users/{id}` | admin | Edit a user's `full_name`/`role` |
+| POST | `/admin/users/{id}/deactivate` | admin | Reversible ban (see ADR-009), not delete |
+| POST | `/admin/sessions` | admin | Schedule a mentor session; 409 if mentor/venue double-booked (US-008, ADR-011) |
+| POST | `/admin/questions` | admin | Author a new question |
+| PATCH | `/admin/questions/{id}` | admin | Edit an existing question |
+| GET/POST | `/admin/program-modules` | admin | List / create catalog entries (ADR-010) |
+| PATCH/DELETE | `/admin/program-modules/{id}` | admin | Edit / remove a catalog entry |
+| GET | `/notifications` | any authenticated user | The caller's own in-app notifications, newest first (FR-013, ADR-012) |
 
 Request/response shapes are defined as Pydantic models under `app/models/` and enforced by FastAPI's automatic validation (422 on bad input, documented FR/NFR acceptance evidence relies on this).
 
@@ -108,3 +159,59 @@ Request/response shapes are defined as Pydantic models under `app/models/` and e
 - Context: FR-003/FR-004 require scoring four pathways and recommending a primary + secondary strengths, but the client's actual "IDENTIFY Studio scoring rules" have not been documented anywhere in this repo.
 - Decision: Ship a generic weighted-scoring implementation (`app/services/scoring_service.py`) driven by per-question, per-pathway weights stored in the `questions` table, so the scoring rule is data-driven and can be corrected once the client supplies the real rubric, without an API or schema change.
 - Consequences: Current scores/recommendations are **not** validated against the client's actual methodology and must not be presented to the client as final. Getting the real rubric from Passionate Potential is a tracked dependency for Sprint 3.
+
+### ADR-005: Pathway category names — working assumption pending client confirmation
+
+- Status: Proposed
+- Context: Three different pathway-category lists have surfaced for this project: `01-requirements.md` originally said SMET / Music & Creative Arts / Movement / Academic Excellence; a newer client-facing feature list said SMET / Music and Movement / Academia / Creative Art; the live client site's own "Programs" page lists a third, unrelated set (STEM / Art / Music / Physimatics) and doesn't use "IDENTIFY," "SMET," or any of these names at all. None of the three could be confirmed as authoritative from available sources.
+- Decision: Proceed with **SMET, Music and Movement, Academia, Creative Art** (the second list) as the working assumption for the `Pathway` enum, schema, and docs, since it's the most recent client-sourced input, while flagging it as provisional rather than settled.
+- Consequences: `app/models/assessment.py::Pathway`, `supabase/schema.sql`, and `01-requirements.md` all use these four names as of this ADR. If the client confirms a different set, the enum values, SQL column names (`*_score` on `assessment_results`), and every doc reference need another pass — grep for `Pathway`/`_score` to find them. Do not treat this naming as final without direct client confirmation.
+
+### ADR-006: Placeholder enrollment module catalog
+
+- Status: Superseded by ADR-010
+- Context: FR-005 requires enrolling a student in a program (digital lessons, live coaching, physical classes) based on their pathway, and FR-006 requires every student to get Public Speaking / Emotional Intelligence / Professional Ethics regardless of pathway. The actual content catalog is owned by FR-012 (admin-managed content/curricula), which hadn't been built yet at the time.
+- Decision: Auto-create an `enrollments` row plus a small hardcoded set of `enrollment_modules` (`app/services/assessment_service.py::MANDATORY_MODULES`, `PATHWAY_MODULES`) when an attempt is finalized, so FR-005/006/007 and the dashboard have something real to show now, following the same placeholder-and-swap pattern as ADR-004.
+- Consequences: The module names/counts were not the client's real curriculum. This has now been replaced — see ADR-010.
+
+### ADR-007: Role-based access control — self-registration limited to student/parent
+
+- Status: Accepted
+- Context: FR-008 through FR-013 (parent, mentor, admin endpoints) all need to know a caller's role, but no role field existed anywhere (flagged since ADR-002). A public registration endpoint that accepts any role would let anyone mint themselves a mentor or admin account.
+- Decision: Add `Role` (`student`/`parent`/`mentor`/`admin`) to `app/models/auth.py`, stored in Supabase `user_metadata` alongside `full_name` (same mechanism, no schema change). `RegisterRequest` rejects `mentor`/`admin` (422) — public self-registration is student/parent only. Mentor and admin accounts are created by an existing admin via a protected endpoint (FR-011, Part 3). `app/dependencies.py::get_current_user`/`require_role` resolve and enforce role on every subsequent endpoint.
+- Consequences: There is currently no way to create the *first* admin account through the API by design — it has to be provisioned directly (e.g. via the Supabase dashboard, or a one-off seed script) before any admin-only endpoint can be used. `docs/00-client-brief.md` additionally lists a "Manager" role not covered by this enum — out of scope until the client confirms whether it's distinct from Admin/Mentor.
+
+### ADR-008: Parent-student links are admin-created, not self-service
+
+- Status: Proposed
+- Context: FR-008 requires a parent to be "linked" to a student, but doesn't specify the mechanism, and there's no invite-code/consent-token infrastructure anywhere in this codebase to build a self-service parent-initiated link safely.
+- Decision: `parent_links` rows are created by an admin (`POST /admin/parent-links`, `require_role(Role.ADMIN)`), matching FR-011's "onboard... parents" framing rather than inventing an unspecified flow. Parents only get read access (`GET /parent/students`, `GET /parent/students/{id}/dashboard`) — there is no parent-facing write endpoint of any kind, so FR-008's "read-only" requirement holds by construction, not by convention.
+- Consequences: Every parent-student relationship requires manual admin action to set up — no self-service parent onboarding yet. If the client wants parents to self-link (e.g. via an invite code shared by the school), that needs its own design pass and likely ties into FR-001's still-unimplemented parental-consent capture.
+
+### ADR-009: Admin "deactivate" is a reversible ban, not delete
+
+- Status: Accepted
+- Context: FR-011 requires admins to be able to deactivate a user account. The Supabase GoTrue admin API (`admin_client.auth.admin`, already introduced in ADR-003) supports both `delete_user` (permanent) and `update_user_by_id(uid, {"ban_duration": ...})` (blocks login, reversible, data retained).
+- Decision: `POST /admin/users/{id}/deactivate` bans the account (`ban_duration: "876000h"`, ~100 years — GoTrue has no true "indefinite" value) rather than deleting it. Banned users already fail `get_current_user`'s token validation (`app/dependencies.py`) since Supabase rejects a banned user's session at the Auth layer — no extra check needed there.
+- Consequences: Deactivated accounts and their data (assessment results, enrollment, session history) are retained, not erased — appropriate given the data belongs mostly to minors (NFR-005) and accidental deactivation shouldn't mean data loss. There's no `POST /admin/users/{id}/reactivate` endpoint yet (would need `ban_duration: "0s"`) — worth adding once needed rather than speculatively now.
+
+### ADR-010: Admin-managed program module catalog replaces the hardcoded dict
+
+- Status: Accepted
+- Context: ADR-006 shipped a hardcoded `MANDATORY_MODULES`/`PATHWAY_MODULES` dict in `assessment_service.py` as a placeholder, explicitly flagging it should be replaced once FR-012 (admin content management) existed. That's now the case.
+- Decision: New `program_modules` table (`id`, `pathway` nullable, `module_name`, `module_type`), managed via `GET/POST/PATCH/DELETE /admin/program-modules` (`app/services/program_module_service.py`). `_enroll_student` (`app/services/assessment_service.py`) now queries this table (mandatory rows + rows matching the student's primary pathway) instead of the hardcoded dict. The `enrollments`/`enrollment_modules` schema and the dashboard API shape are unchanged, exactly as ADR-006 anticipated.
+- Consequences: An admin must seed `program_modules` before enrollments will show any modules — if the table is empty, `_enroll_student` now creates zero `enrollment_modules` rows (rather than always guaranteeing 3 mandatory + 1 pathway module as the old hardcoded dict did). This is a real, if minor, new operational dependency worth remembering when standing up a fresh Supabase project.
+
+### ADR-011: Fixed 60-minute session duration for double-booking checks
+
+- Status: Proposed
+- Context: US-008 requires the system to "prevent double-booking a mentor or venue for overlapping times," but `mentor_sessions` only stores a `scheduled_at` timestamp, not a duration or end time — nothing in the requirements specifies how long a session runs.
+- Decision: `app/services/mentor_service.py::find_overlap` assumes a fixed `SESSION_DURATION_MINUTES = 60` for every session when checking for overlaps against the same mentor or venue; cancelled sessions are excluded from the check. Kept as a pure, no-IO function (`tests/test_mentor_scheduling.py`) so the conflict logic is fully unit-tested without Supabase.
+- Consequences: If Passionate Potential runs sessions of varying length, this will under- or over-flag conflicts. Adding a `duration_minutes` column to `mentor_sessions` and threading it through `find_overlap` is a small, contained follow-up once real session-length data is known — it doesn't require a different design, just a parameter instead of a constant.
+
+### ADR-012: In-app notifications only — push/email are placeholder hooks
+
+- Status: Proposed
+- Context: FR-013 asks for push (Expo) and email notifications on key events. No push or email provider is configured anywhere in this repo (`requirements.txt`, `.env.example`) — that's an external dependency requiring an account/API key, like the still-open Supabase project itself.
+- Decision: `app/services/notification_service.py::notify` always writes a real `notifications` row (in-app, queryable via `GET /notifications`) and calls two no-op placeholder functions, `_send_push_placeholder`/`_send_email_placeholder`, so the call sites and event data are already correct once a provider is chosen — swapping the placeholders for real Expo/email calls won't require touching `finalize_attempt` or `_enroll_student`. Wired into the two events that happen synchronously within a request: assessment scored and enrollment created.
+- Consequences: "Upcoming session" reminders (also listed under FR-013) are explicitly **not** implemented — they're time-based, not triggered by a request, and this backend has no scheduled-job/cron infrastructure to fire them. Real push/email delivery and session reminders are both tracked follow-ups, not silently dropped.

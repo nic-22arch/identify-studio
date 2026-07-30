@@ -22,29 +22,53 @@ class FakeAdmin:
 
 class FakeAuth:
     def __init__(self) -> None:
-        self._users: dict[str, str] = {}
+        self._users_by_email: dict[str, dict] = {}
+        self._users_by_token: dict[str, dict] = {}
         self.signed_out_tokens: list[str] = []
         self.admin = FakeAdmin(self)
 
     def sign_up(self, credentials: dict) -> SimpleNamespace:
         email = credentials["email"]
         password = credentials["password"]
-        full_name = credentials["options"]["data"]["full_name"]
-        if email in self._users:
+        metadata = dict(credentials["options"]["data"])
+        if email in self._users_by_email:
             return SimpleNamespace(user=None, session=None)
-        self._users[email] = password
-        user = SimpleNamespace(id="user-1", email=email, user_metadata={"full_name": full_name})
-        session = SimpleNamespace(access_token="fake-access-token")
-        return SimpleNamespace(user=user, session=session)
+
+        token = f"token-{email}"
+        record = {
+            "id": f"user-{len(self._users_by_email) + 1}",
+            "email": email,
+            "password": password,
+            "user_metadata": metadata,
+            "token": token,
+        }
+        self._users_by_email[email] = record
+        self._users_by_token[token] = record
+        return SimpleNamespace(
+            user=SimpleNamespace(id=record["id"], email=email, user_metadata=metadata),
+            session=SimpleNamespace(access_token=token),
+        )
 
     def sign_in_with_password(self, credentials: dict) -> SimpleNamespace:
         email = credentials["email"]
         password = credentials["password"]
-        if self._users.get(email) != password:
+        record = self._users_by_email.get(email)
+        if record is None or record["password"] != password:
             raise Exception("Invalid login credentials")
-        user = SimpleNamespace(id="user-1", email=email, user_metadata={"full_name": "Test User"})
-        session = SimpleNamespace(access_token="fake-access-token")
-        return SimpleNamespace(user=user, session=session)
+        return SimpleNamespace(
+            user=SimpleNamespace(id=record["id"], email=email, user_metadata=record["user_metadata"]),
+            session=SimpleNamespace(access_token=record["token"]),
+        )
+
+    def get_user(self, token: str) -> SimpleNamespace:
+        record = self._users_by_token.get(token)
+        if record is None:
+            raise Exception("Invalid or expired token.")
+        return SimpleNamespace(
+            user=SimpleNamespace(
+                id=record["id"], email=record["email"], user_metadata=record["user_metadata"]
+            )
+        )
 
 
 class FakeSupabaseClient:

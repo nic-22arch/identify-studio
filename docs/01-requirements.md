@@ -7,9 +7,11 @@ IDENTIFYHub is a cross-platform web and mobile application built for Passionate 
 Students complete the **IDENTIFY Assessment**, which evaluates their strengths across four development pathways:
 
 - **SMET** - Science, Mathematics, Engineering and Technology
-- **Music & Creative Arts**
-- **Movement**
-- **Academic Excellence**
+- **Music and Movement**
+- **Academia**
+- **Creative Art**
+
+> Note: these four category names are a working assumption as of 2026-07-26, pending final confirmation from the client — see ADR-005 in `docs/03-architecture.md`.
 
 Based on assessment results, the system generates a percentage score per pathway, recommends a primary pathway, and highlights secondary strengths. Students are then enrolled in a personalized development program made up of digital lessons, live coaching sessions with mentors, and physical classes organized by Passionate Potential. Every student also receives training in Public Speaking, Emotional Intelligence, and Professional Ethics as part of holistic development.
 
@@ -42,7 +44,7 @@ The platform serves students, parents, mentors, administrators, and the client o
 |----|-------------|--------|----------|---------------------|
 | FR-001 | The system shall allow a student to register/authenticate an account (with parental consent capture, given the 12–18 age range) | Executive Summary, client stakeholder model | High | Successful account creation and login via Supabase Auth |
 | FR-002 | The system shall present the IDENTIFY Assessment to a student and record their responses | Executive Summary | High | Assessment attempt stored against student ID |
-| FR-003 | The system shall calculate percentage scores for each of the four pathways (SMET, Music & Creative Arts, Movement, Academic Excellence) from assessment responses | Executive Summary | High | Score breakdown matches IDENTIFY Studio scoring rules |
+| FR-003 | The system shall calculate percentage scores for each of the four pathways (SMET, Music and Movement, Academia, Creative Art) from assessment responses | Executive Summary | High | Score breakdown matches IDENTIFY Studio scoring rules |
 | FR-004 | The system shall recommend a primary pathway and surface secondary strengths based on the scores | Executive Summary | High | Recommendation displayed and persisted with the assessment result |
 | FR-005 | The system shall enroll a student in a personalized development program (digital lessons, live coaching, physical classes) based on their recommended pathway | Executive Summary | High | Enrollment record created and visible on student dashboard |
 | FR-006 | The system shall provide all students with training modules for Public Speaking, Emotional Intelligence, and Professional Ethics regardless of pathway | Executive Summary | Medium | Modules appear in every student's program |
@@ -148,7 +150,7 @@ The platform serves students, parents, mentors, administrators, and the client o
 |------|------------|
 | IDENTIFY Assessment | The structured digital assessment students complete to evaluate their strengths across the four pathways |
 | IDENTIFY Studio | Passionate Potential's proprietary framework underlying the assessment methodology and program design |
-| Pathway | One of four development tracks a student can be recommended into: SMET, Music & Creative Arts, Movement, Academic Excellence |
+| Pathway | One of four development tracks a student can be recommended into: SMET, Music and Movement, Academia, Creative Art |
 | SMET | Science, Mathematics, Engineering and Technology — one of the four pathways |
 | Primary pathway | The pathway with the highest assessment score, recommended as the student's main development track |
 | Secondary strength | A pathway other than the primary one where the student also scored notably, highlighted alongside the recommendation |

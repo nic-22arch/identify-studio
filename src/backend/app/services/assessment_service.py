@@ -7,23 +7,43 @@ from app.models.assessment import (
     PathwayScore,
     Question,
 )
+from app.services import notification_service
 from app.services.scoring_service import score_assessment
 from supabase import Client
-
-MANDATORY_MODULES = ("Public Speaking", "Emotional Intelligence", "Professional Ethics")
-
-# Placeholder module catalog per pathway (ADR-006) — pending FR-012 admin content management.
-PATHWAY_MODULES: dict[Pathway, tuple[str, ...]] = {
-    Pathway.SMET: ("Coding & Robotics Fundamentals",),
-    Pathway.MUSIC_AND_MOVEMENT: ("Music & Movement Foundations",),
-    Pathway.ACADEMIA: ("Academic Excellence Coaching",),
-    Pathway.CREATIVE_ART: ("Creative Art Studio",),
-}
 
 
 def list_questions(client: Client) -> list[Question]:
     response = client.table("questions").select("*").execute()
     return [Question(**row) for row in response.data]
+
+
+def create_question(client: Client, text: str, pathway_weights: dict[Pathway, float]) -> Question:
+    response = (
+        client.table("questions")
+        .insert({"text": text, "pathway_weights": {p.value: w for p, w in pathway_weights.items()}})
+        .execute()
+    )
+    return Question(**response.data[0])
+
+
+def update_question(
+    client: Client,
+    question_id: str,
+    text: str | None,
+    pathway_weights: dict[Pathway, float] | None,
+) -> Question:
+    updates: dict = {}
+    if text is not None:
+        updates["text"] = text
+    if pathway_weights is not None:
+        updates["pathway_weights"] = {p.value: w for p, w in pathway_weights.items()}
+    if not updates:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No fields to update.")
+
+    response = client.table("questions").update(updates).eq("id", question_id).execute()
+    if not response.data:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Question not found.")
+    return Question(**response.data[0])
 
 
 def start_attempt(client: Client, student_id: str) -> dict:
@@ -82,6 +102,12 @@ def finalize_attempt(client: Client, attempt_id: str) -> AssessmentResult:
     client.table("assessment_results").insert(result_row).execute()
     client.table("assessment_attempts").update({"status": "completed"}).eq("id", attempt_id).execute()
     _enroll_student(client, student_id, attempt_id, primary)
+    notification_service.notify(
+        client,
+        student_id,
+        "assessment_scored",
+        f"Your IDENTIFY Assessment has been scored — primary pathway: {primary.value}.",
+    )
 
     return AssessmentResult(
         attempt_id=attempt_id, scores=scores, primary_pathway=primary, secondary_strengths=secondary
@@ -89,7 +115,10 @@ def finalize_attempt(client: Client, attempt_id: str) -> AssessmentResult:
 
 
 def _enroll_student(client: Client, student_id: str, attempt_id: str, primary_pathway: Pathway) -> dict:
-    """Auto-enrolls the student in their recommended program (FR-005/006), per UC-001's postcondition."""
+    """Auto-enrolls the student in their recommended program (FR-005/006), per UC-001's postcondition.
+
+    Module catalog is admin-managed (`program_modules`, FR-012, ADR-010) rather than hardcoded.
+    """
     enrollment_response = (
         client.table("enrollments")
         .insert(
@@ -103,14 +132,34 @@ def _enroll_student(client: Client, student_id: str, attempt_id: str, primary_pa
     )
     enrollment = enrollment_response.data[0]
 
+    mandatory_response = (
+        client.table("program_modules").select("*").eq("module_type", "mandatory").execute()
+    )
+    pathway_response = (
+        client.table("program_modules")
+        .select("*")
+        .eq("module_type", "pathway")
+        .eq("pathway", primary_pathway.value)
+        .execute()
+    )
+    catalog_rows = mandatory_response.data + pathway_response.data
+
     module_rows = [
-        {"enrollment_id": enrollment["id"], "module_name": name, "module_type": "mandatory"}
-        for name in MANDATORY_MODULES
-    ] + [
-        {"enrollment_id": enrollment["id"], "module_name": name, "module_type": "pathway"}
-        for name in PATHWAY_MODULES[primary_pathway]
+        {
+            "enrollment_id": enrollment["id"],
+            "module_name": row["module_name"],
+            "module_type": row["module_type"],
+        }
+        for row in catalog_rows
     ]
-    client.table("enrollment_modules").insert(module_rows).execute()
+    if module_rows:
+        client.table("enrollment_modules").insert(module_rows).execute()
+    notification_service.notify(
+        client,
+        student_id,
+        "enrollment_created",
+        f"You've been enrolled in your personalized {primary_pathway.value} program.",
+    )
     return enrollment
 
 

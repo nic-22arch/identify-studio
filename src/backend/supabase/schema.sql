@@ -52,3 +52,55 @@ create table if not exists enrollment_modules (
     module_type text not null check (module_type in ('pathway', 'mandatory')),
     status text not null default 'not_started' check (status in ('not_started', 'in_progress', 'completed'))
 );
+
+-- Parent read-only access (FR-008). Links are created by an admin (see ADR-008).
+
+create table if not exists parent_links (
+    id uuid primary key default gen_random_uuid(),
+    parent_id uuid not null references auth.users (id),
+    student_id uuid not null references auth.users (id),
+    created_at timestamptz not null default now(),
+    unique (parent_id, student_id)
+);
+
+-- Mentor schedule + notes (FR-009/010). Sessions are created by admin scheduling (FR-012);
+-- mentors only read/update their own.
+
+create table if not exists mentor_sessions (
+    id uuid primary key default gen_random_uuid(),
+    mentor_id uuid not null references auth.users (id),
+    student_id uuid not null references auth.users (id),
+    scheduled_at timestamptz not null,
+    venue text,
+    status text not null default 'scheduled' check (status in ('scheduled', 'completed', 'cancelled'))
+);
+
+create table if not exists session_notes (
+    id uuid primary key default gen_random_uuid(),
+    session_id uuid not null references mentor_sessions (id),
+    mentor_id uuid not null references auth.users (id),
+    note_text text not null,
+    created_at timestamptz not null default now()
+);
+
+-- Admin-managed enrollment content catalog (FR-012). Replaces the hardcoded
+-- MANDATORY_MODULES/PATHWAY_MODULES dict from ADR-006 — see ADR-010.
+
+create table if not exists program_modules (
+    id uuid primary key default gen_random_uuid(),
+    pathway text, -- null for mandatory (pathway-agnostic) modules
+    module_name text not null,
+    module_type text not null check (module_type in ('pathway', 'mandatory'))
+);
+
+-- In-app notifications (FR-013). Push/email are placeholder hooks pending provider
+-- selection (see ADR-012) — this table is the only real delivery channel for now.
+
+create table if not exists notifications (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references auth.users (id),
+    event_type text not null,
+    message text not null,
+    created_at timestamptz not null default now(),
+    read_at timestamptz
+);

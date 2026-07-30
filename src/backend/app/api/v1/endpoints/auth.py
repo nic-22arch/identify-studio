@@ -15,7 +15,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 def register(body: RegisterRequest, client: Client = Depends(get_supabase_client)) -> AuthResponse:
-    result = auth_service.register_user(client, body.email, body.password, body.full_name)
+    result = auth_service.register_user(client, body.email, body.password, body.full_name, body.role)
     return AuthResponse(**result)
 
 

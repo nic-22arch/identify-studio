@@ -1,11 +1,17 @@
 from fastapi import HTTPException, status
+
+from app.models.auth import Role
 from supabase import Client
 
 
-def register_user(client: Client, email: str, password: str, full_name: str) -> dict:
+def register_user(client: Client, email: str, password: str, full_name: str, role: Role) -> dict:
     try:
         response = client.auth.sign_up(
-            {"email": email, "password": password, "options": {"data": {"full_name": full_name}}}
+            {
+                "email": email,
+                "password": password,
+                "options": {"data": {"full_name": full_name, "role": role.value}},
+            }
         )
     except Exception as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc

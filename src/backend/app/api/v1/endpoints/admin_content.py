@@ -1,0 +1,75 @@
+from fastapi import APIRouter, Depends, status
+
+from app.dependencies import CurrentUser, get_supabase_client, require_role
+from app.models.assessment import Question, QuestionRequest, QuestionUpdateRequest
+from app.models.auth import Role
+from app.models.mentor import CreateSessionRequest, MentorSession
+from app.models.program_module import ProgramModule, ProgramModuleRequest
+from app.services import assessment_service, mentor_service, program_module_service
+from supabase import Client
+
+router = APIRouter(prefix="/admin", tags=["admin"])
+
+
+@router.post("/sessions", response_model=MentorSession, status_code=status.HTTP_201_CREATED)
+def create_session(
+    body: CreateSessionRequest,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> MentorSession:
+    return mentor_service.create_session(client, body)
+
+
+@router.post("/questions", response_model=Question, status_code=status.HTTP_201_CREATED)
+def create_question(
+    body: QuestionRequest,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> Question:
+    return assessment_service.create_question(client, body.text, body.pathway_weights)
+
+
+@router.patch("/questions/{question_id}", response_model=Question)
+def update_question(
+    question_id: str,
+    body: QuestionUpdateRequest,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> Question:
+    return assessment_service.update_question(client, question_id, body.text, body.pathway_weights)
+
+
+@router.get("/program-modules", response_model=list[ProgramModule])
+def list_program_modules(
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> list[ProgramModule]:
+    return program_module_service.list_program_modules(client)
+
+
+@router.post("/program-modules", response_model=ProgramModule, status_code=status.HTTP_201_CREATED)
+def create_program_module(
+    body: ProgramModuleRequest,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> ProgramModule:
+    return program_module_service.create_program_module(client, body)
+
+
+@router.patch("/program-modules/{module_id}", response_model=ProgramModule)
+def update_program_module(
+    module_id: str,
+    body: ProgramModuleRequest,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> ProgramModule:
+    return program_module_service.update_program_module(client, module_id, body)
+
+
+@router.delete("/program-modules/{module_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_program_module(
+    module_id: str,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> None:
+    program_module_service.delete_program_module(client, module_id)
