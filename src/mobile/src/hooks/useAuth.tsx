@@ -9,6 +9,7 @@ import {
   type PropsWithChildren,
 } from "react";
 
+import { ApiError } from "../api/client";
 import * as authApi from "../api/auth";
 import type { AuthUser } from "../types/user";
 
@@ -17,13 +18,19 @@ const USER_KEY = "identifyhub:auth-user";
 const ONBOARDED_KEY = "identifyhub:has-onboarded";
 
 // Dev-only bypass so the app is usable while the backend's Supabase project
-// isn't configured yet (see src/backend/.env). Remove once real signup works.
+// isn't configured yet (see src/backend/.env). Remove once real login/signup
+// hit a live backend.
 const SIGN_IN_DISABLED = true;
 const TEST_ACCOUNT = {
   email: "test@identifyhub.dev",
   password: "test1234",
   user: { id: "test-user", email: "test@identifyhub.dev", full_name: "Test User" },
 };
+
+// In-memory dummy directory so both Sign In *and* Sign Up are demoable
+// offline — Sign Up adds to this list, Sign In matches against it. Resets on
+// app reload (only the active session persists, via AsyncStorage below).
+const dummyUsers: Array<{ email: string; password: string; user: AuthUser }> = [TEST_ACCOUNT];
 
 interface AuthContextValue {
   isLoading: boolean;
@@ -76,8 +83,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      if (email === TEST_ACCOUNT.email && password === TEST_ACCOUNT.password) {
-        await persistSession("test-token", TEST_ACCOUNT.user);
+      if (SIGN_IN_DISABLED) {
+        const match = dummyUsers.find(
+          (u) => u.email.toLowerCase() === email.toLowerCase() && u.password === password,
+        );
+        if (!match) {
+          throw new ApiError(401, "Invalid email or password.");
+        }
+        await persistSession(`dummy-token-${match.user.id}`, match.user);
         return;
       }
       const response = await authApi.login(email, password);
@@ -88,6 +101,19 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const register = useCallback(
     async (params: { email: string; password: string; fullName: string }) => {
+      if (SIGN_IN_DISABLED) {
+        if (dummyUsers.some((u) => u.email.toLowerCase() === params.email.toLowerCase())) {
+          throw new ApiError(409, "An account with that email already exists.");
+        }
+        const newUser: AuthUser = {
+          id: `dummy-user-${dummyUsers.length + 1}`,
+          email: params.email,
+          full_name: params.fullName,
+        };
+        dummyUsers.push({ email: params.email, password: params.password, user: newUser });
+        await persistSession(`dummy-token-${newUser.id}`, newUser);
+        return newUser;
+      }
       const response = await authApi.register(params);
       await persistSession(response.access_token, response.user);
       return response.user;
@@ -96,7 +122,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   );
 
   const logout = useCallback(async () => {
-    if (token) {
+    if (token && !SIGN_IN_DISABLED) {
       await authApi.logout(token).catch(() => undefined);
     }
     await AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY]);
