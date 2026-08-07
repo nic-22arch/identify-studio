@@ -33,6 +33,10 @@ build/
 out/
 target/
 coverage/
+.coverage
+htmlcov/
+.pytest_cache/
+.ruff_cache/
 
 # Databases and local data
 *.sqlite

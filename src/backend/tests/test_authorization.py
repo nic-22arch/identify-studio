@@ -1,0 +1,51 @@
+import pytest
+
+
+def test_protected_route_without_token_returns_401(client):
+    response = client.get("/api/v1/dashboard")
+    assert response.status_code == 401
+
+
+def test_protected_route_with_unknown_token_returns_401(client):
+    response = client.get(
+        "/api/v1/dashboard", headers={"Authorization": "Bearer not-a-real-token"}
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired token."
+
+
+def test_user_without_role_metadata_returns_401(client, make_user):
+    roleless = make_user(None)
+    response = client.get("/api/v1/dashboard", headers=roleless.headers)
+    assert response.status_code == 401
+    assert response.json()["detail"] == "User has no valid role assigned."
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("get", "/api/v1/mentor/sessions"),
+        ("get", "/api/v1/admin/users"),
+        ("get", "/api/v1/admin/program-modules"),
+        ("get", "/api/v1/parent/students"),
+    ],
+)
+def test_student_cannot_reach_other_roles_routes(client, student, method, path):
+    response = getattr(client, method)(path, headers=student.headers)
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Insufficient permissions."
+
+
+def test_mentor_cannot_reach_admin_routes(client, mentor):
+    response = client.get("/api/v1/admin/users", headers=mentor.headers)
+    assert response.status_code == 403
+
+
+def test_parent_cannot_reach_mentor_routes(client, parent):
+    response = client.get("/api/v1/mentor/sessions", headers=parent.headers)
+    assert response.status_code == 403
+
+
+def test_role_holder_reaches_own_route(client, mentor):
+    response = client.get("/api/v1/mentor/sessions", headers=mentor.headers)
+    assert response.status_code == 200

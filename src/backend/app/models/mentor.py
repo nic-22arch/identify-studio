@@ -17,6 +17,11 @@ class CreateSessionRequest(BaseModel):
     venue: str | None = None
 
 
+class UpdateSessionRequest(BaseModel):
+    scheduled_at: datetime | None = None
+    venue: str | None = None
+
+
 class MentorSession(BaseModel):
     id: str
     mentor_id: str

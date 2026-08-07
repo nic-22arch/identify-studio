@@ -1,0 +1,281 @@
+def test_admin_creates_a_question(client, db, admin):
+    response = client.post(
+        "/api/v1/admin/questions",
+        json={"text": "I like solving puzzles", "pathway_weights": {"smet": 1.0, "academia": 0.5}},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["text"] == "I like solving puzzles"
+    assert body["pathway_weights"] == {"smet": 1.0, "academia": 0.5}
+    assert len(db.rows("questions")) == 1
+
+
+def test_created_question_appears_in_the_assessment(client, admin):
+    client.post(
+        "/api/v1/admin/questions",
+        json={"text": "I like solving puzzles", "pathway_weights": {"smet": 1.0}},
+        headers=admin.headers,
+    )
+
+    questions = client.get("/api/v1/assessments/questions").json()
+    assert [question["text"] for question in questions] == ["I like solving puzzles"]
+
+
+def test_creating_a_question_with_unknown_pathway_returns_422(client, admin):
+    response = client.post(
+        "/api/v1/admin/questions",
+        json={"text": "Invalid", "pathway_weights": {"sports": 1.0}},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 422
+
+
+def test_admin_updates_question_text_only(client, db, admin, seed):
+    question = seed.question("Old wording", smet=1.0)
+
+    response = client.patch(
+        f"/api/v1/admin/questions/{question['id']}",
+        json={"text": "New wording"},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["text"] == "New wording"
+    assert db.rows("questions")[0]["pathway_weights"] == {"smet": 1.0}
+
+
+def test_admin_updates_question_weights(client, admin, seed):
+    question = seed.question("Wording", smet=1.0)
+
+    response = client.patch(
+        f"/api/v1/admin/questions/{question['id']}",
+        json={"pathway_weights": {"creative_art": 1.0}},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["pathway_weights"] == {"creative_art": 1.0}
+
+
+def test_updating_a_question_with_no_fields_returns_400(client, admin, seed):
+    question = seed.question("Wording", smet=1.0)
+
+    response = client.patch(
+        f"/api/v1/admin/questions/{question['id']}", json={}, headers=admin.headers
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "No fields to update."
+
+
+def test_updating_unknown_question_returns_404(client, admin):
+    response = client.patch(
+        "/api/v1/admin/questions/does-not-exist",
+        json={"text": "Ghost"},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 404
+
+
+def test_admin_lists_program_modules(client, admin, seed):
+    seed.program_module("Public Speaking")
+    seed.program_module("SMET Foundations", module_type="pathway", pathway="smet")
+
+    response = client.get("/api/v1/admin/program-modules", headers=admin.headers)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert {module["module_name"] for module in body} == {
+        "Public Speaking",
+        "SMET Foundations",
+    }
+
+
+def test_admin_creates_a_mandatory_module(client, db, admin):
+    response = client.post(
+        "/api/v1/admin/program-modules",
+        json={"module_name": "Emotional Intelligence", "module_type": "mandatory"},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["module_type"] == "mandatory"
+    assert body["pathway"] is None
+    assert len(db.rows("program_modules")) == 1
+
+
+def test_admin_creates_a_pathway_module(client, admin):
+    response = client.post(
+        "/api/v1/admin/program-modules",
+        json={"module_name": "Studio Art", "module_type": "pathway", "pathway": "creative_art"},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 201
+    assert response.json()["pathway"] == "creative_art"
+
+
+def test_creating_a_module_with_invalid_type_returns_422(client, admin):
+    response = client.post(
+        "/api/v1/admin/program-modules",
+        json={"module_name": "Bad", "module_type": "elective"},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 422
+
+
+def test_admin_updates_a_program_module(client, db, admin, seed):
+    module = seed.program_module("Old Name")
+
+    response = client.patch(
+        f"/api/v1/admin/program-modules/{module['id']}",
+        json={"module_name": "New Name", "module_type": "mandatory"},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["module_name"] == "New Name"
+    assert db.rows("program_modules")[0]["module_name"] == "New Name"
+
+
+def test_updating_unknown_program_module_returns_404(client, admin):
+    response = client.patch(
+        "/api/v1/admin/program-modules/does-not-exist",
+        json={"module_name": "Ghost", "module_type": "mandatory"},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 404
+
+
+def test_admin_deletes_a_program_module(client, db, admin, seed):
+    module = seed.program_module("Retired Module")
+
+    response = client.delete(
+        f"/api/v1/admin/program-modules/{module['id']}", headers=admin.headers
+    )
+
+    assert response.status_code == 204
+    assert db.rows("program_modules") == []
+
+
+def test_admin_lists_lessons_in_order(client, admin, seed):
+    module = seed.program_module("Public Speaking")
+    seed.lesson(module["id"], title="Third", order_index=2)
+    seed.lesson(module["id"], title="First", order_index=0)
+    seed.lesson(module["id"], title="Second", order_index=1)
+
+    response = client.get(
+        f"/api/v1/admin/program-modules/{module['id']}/lessons", headers=admin.headers
+    )
+
+    assert response.status_code == 200
+    assert [lesson["title"] for lesson in response.json()] == ["First", "Second", "Third"]
+
+
+def test_lessons_of_another_module_are_not_listed(client, admin, seed):
+    module = seed.program_module("Public Speaking")
+    other_module = seed.program_module("Professional Ethics")
+    seed.lesson(module["id"], title="Mine")
+    seed.lesson(other_module["id"], title="Theirs")
+
+    response = client.get(
+        f"/api/v1/admin/program-modules/{module['id']}/lessons", headers=admin.headers
+    )
+
+    assert [lesson["title"] for lesson in response.json()] == ["Mine"]
+
+
+def test_admin_creates_a_lesson(client, db, admin, seed):
+    module = seed.program_module("Public Speaking")
+
+    response = client.post(
+        f"/api/v1/admin/program-modules/{module['id']}/lessons",
+        json={
+            "title": "Speaking 101",
+            "content_url": "https://example.com/lesson-1",
+            "order_index": 1,
+        },
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["title"] == "Speaking 101"
+    assert body["module_id"] == module["id"]
+    assert body["content_url"] == "https://example.com/lesson-1"
+    assert len(db.rows("lessons")) == 1
+
+
+def test_admin_updates_a_lesson(client, db, admin, seed):
+    module = seed.program_module("Public Speaking")
+    lesson = seed.lesson(module["id"], title="Old Title", order_index=0)
+
+    response = client.patch(
+        f"/api/v1/admin/lessons/{lesson['id']}",
+        json={"title": "New Title", "order_index": 3},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["title"] == "New Title"
+    assert body["order_index"] == 3
+    assert db.rows("lessons")[0]["title"] == "New Title"
+
+
+def test_updating_a_lesson_with_no_fields_returns_400(client, admin, seed):
+    module = seed.program_module("Public Speaking")
+    lesson = seed.lesson(module["id"])
+
+    response = client.patch(
+        f"/api/v1/admin/lessons/{lesson['id']}", json={}, headers=admin.headers
+    )
+
+    assert response.status_code == 400
+
+
+def test_updating_unknown_lesson_returns_404(client, admin):
+    response = client.patch(
+        "/api/v1/admin/lessons/does-not-exist",
+        json={"title": "Ghost"},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 404
+
+
+def test_admin_deletes_a_lesson(client, db, admin, seed):
+    module = seed.program_module("Public Speaking")
+    lesson = seed.lesson(module["id"])
+
+    response = client.delete(f"/api/v1/admin/lessons/{lesson['id']}", headers=admin.headers)
+
+    assert response.status_code == 204
+    assert db.rows("lessons") == []
+
+
+def test_mentor_cannot_manage_content(client, mentor):
+    response = client.post(
+        "/api/v1/admin/program-modules",
+        json={"module_name": "Sneaky", "module_type": "mandatory"},
+        headers=mentor.headers,
+    )
+
+    assert response.status_code == 403
+
+
+def test_student_cannot_create_questions(client, student):
+    response = client.post(
+        "/api/v1/admin/questions",
+        json={"text": "Sneaky", "pathway_weights": {"smet": 1.0}},
+        headers=student.headers,
+    )
+
+    assert response.status_code == 403

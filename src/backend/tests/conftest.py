@@ -1,4 +1,14 @@
+"""Shared test fixtures.
+
+The API talks to Supabase for both identity (``client.auth``) and data
+(``client.table(...)``). Neither is available in CI, so this module provides an
+in-memory stand-in for both, wired in through FastAPI dependency overrides.
+That lets every endpoint be exercised end-to-end without a live project
+(see docs/05-testing.md).
+"""
+
 import os
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 os.environ.setdefault("SUPABASE_URL", "https://dummy.supabase.co")
@@ -11,74 +21,415 @@ from fastapi.testclient import TestClient
 from app.dependencies import get_supabase_admin_client, get_supabase_client
 from app.main import app
 
+# Column defaults mirroring supabase/schema.sql, so inserts made by the services
+# come back with the same shape a real Postgres row would have.
+TABLE_DEFAULTS: dict[str, dict] = {
+    "assessment_attempts": {"status": "in_progress", "completed_at": None},
+    "enrollment_modules": {"status": "not_started"},
+    "enrollment_lessons": {"status": "not_started"},
+    "mentor_sessions": {"status": "scheduled", "venue": None},
+    "program_modules": {"pathway": None},
+    "lessons": {"content_url": None, "order_index": 0},
+    "notifications": {"read_at": None},
+    "assessment_results": {"secondary_strengths": []},
+}
+
+# Columns defaulting to now() in the schema.
+TIMESTAMP_DEFAULTS: dict[str, list[str]] = {
+    "assessment_attempts": ["started_at"],
+    "assessment_results": ["computed_at"],
+    "enrollments": ["enrolled_at"],
+    "parent_links": ["created_at"],
+    "session_notes": ["created_at"],
+    "notifications": ["created_at"],
+}
+
+# Tables whose primary key is not a generated ``id`` column.
+TABLES_WITHOUT_ID = {"assessment_answers", "assessment_results"}
+
+
+def _sort_key(row: dict, column: str):
+    """Order NULLs first, matching Postgres' default ASC ordering."""
+    value = row.get(column)
+    return (value is not None, value)
+
+
+class FakeDatabase:
+    """Minimal in-memory postgrest: rows per table plus generated keys."""
+
+    def __init__(self) -> None:
+        self.tables: dict[str, list[dict]] = {}
+        self._counters: dict[str, int] = {}
+        self._clock = datetime(2026, 8, 1, 9, 0, tzinfo=UTC)
+
+    def rows(self, table: str) -> list[dict]:
+        return self.tables.setdefault(table, [])
+
+    def _next_id(self, table: str) -> str:
+        self._counters[table] = self._counters.get(table, 0) + 1
+        return f"{table}-{self._counters[table]}"
+
+    def _now(self) -> str:
+        """Monotonic clock so insertion order is also timestamp order."""
+        self._clock += timedelta(seconds=1)
+        return self._clock.isoformat()
+
+    def insert(self, table: str, payload: dict | list[dict]) -> list[dict]:
+        payload_rows = payload if isinstance(payload, list) else [payload]
+        inserted = []
+        for row in payload_rows:
+            record: dict = dict(TABLE_DEFAULTS.get(table, {}))
+            for column in TIMESTAMP_DEFAULTS.get(table, []):
+                record[column] = self._now()
+            if table not in TABLES_WITHOUT_ID:
+                record["id"] = self._next_id(table)
+            record.update(row)
+            self.rows(table).append(record)
+            inserted.append(dict(record))
+        return inserted
+
+
+class FakeQuery:
+    """Chainable query builder covering the postgrest calls the services make."""
+
+    def __init__(self, db: FakeDatabase, table: str) -> None:
+        self._db = db
+        self._table = table
+        self._operation = "select"
+        self._columns = "*"
+        self._payload: dict | list[dict] | None = None
+        self._filters: list[tuple[str, str, object]] = []
+        self._order: tuple[str, bool] | None = None
+        self._limit: int | None = None
+
+    def select(self, columns: str = "*") -> "FakeQuery":
+        self._operation = "select"
+        self._columns = columns
+        return self
+
+    def insert(self, payload: dict | list[dict]) -> "FakeQuery":
+        self._operation = "insert"
+        self._payload = payload
+        return self
+
+    def update(self, values: dict) -> "FakeQuery":
+        self._operation = "update"
+        self._payload = values
+        return self
+
+    def delete(self) -> "FakeQuery":
+        self._operation = "delete"
+        return self
+
+    def eq(self, column: str, value) -> "FakeQuery":
+        self._filters.append(("eq", column, value))
+        return self
+
+    def in_(self, column: str, values) -> "FakeQuery":
+        self._filters.append(("in", column, list(values)))
+        return self
+
+    def order(self, column: str, desc: bool = False) -> "FakeQuery":
+        self._order = (column, desc)
+        return self
+
+    def limit(self, count: int) -> "FakeQuery":
+        self._limit = count
+        return self
+
+    def _matches(self, row: dict) -> bool:
+        for operator, column, value in self._filters:
+            if operator == "eq" and row.get(column) != value:
+                return False
+            if operator == "in" and row.get(column) not in value:
+                return False
+        return True
+
+    def _project(self, row: dict) -> dict:
+        if self._columns.strip() == "*":
+            return dict(row)
+        columns = [column.strip() for column in self._columns.split(",")]
+        return {column: row.get(column) for column in columns}
+
+    def execute(self) -> SimpleNamespace:
+        if self._operation == "insert":
+            assert self._payload is not None
+            return SimpleNamespace(data=self._db.insert(self._table, self._payload))
+
+        rows = self._db.rows(self._table)
+        matched = [row for row in rows if self._matches(row)]
+
+        if self._operation == "update":
+            assert isinstance(self._payload, dict)
+            for row in matched:
+                row.update(self._payload)
+            return SimpleNamespace(data=[dict(row) for row in matched])
+
+        if self._operation == "delete":
+            self._db.tables[self._table] = [row for row in rows if row not in matched]
+            return SimpleNamespace(data=[dict(row) for row in matched])
+
+        if self._order is not None:
+            column, desc = self._order
+            matched = sorted(matched, key=lambda row: _sort_key(row, column), reverse=desc)
+        if self._limit is not None:
+            matched = matched[: self._limit]
+        return SimpleNamespace(data=[self._project(row) for row in matched])
+
 
 class FakeAdmin:
+    """Stand-in for ``client.auth.admin`` (service-role operations)."""
+
     def __init__(self, auth: "FakeAuth") -> None:
         self._auth = auth
 
     def sign_out(self, jwt: str, scope: str = "global") -> None:
         self._auth.signed_out_tokens.append(jwt)
 
+    def list_users(self) -> list[SimpleNamespace]:
+        return [_as_user(record) for record in self._auth.users_by_id.values()]
+
+    def create_user(self, attributes: dict) -> SimpleNamespace:
+        email = attributes["email"]
+        if email in self._auth.users_by_email:
+            raise Exception("A user with this email address has already been registered")
+        record = self._auth.add_user(
+            email=email,
+            password=attributes.get("password", "generated-password"),
+            metadata=dict(attributes.get("user_metadata", {})),
+        )
+        return SimpleNamespace(user=_as_user(record))
+
+    def get_user_by_id(self, user_id: str) -> SimpleNamespace:
+        record = self._auth.users_by_id.get(user_id)
+        if record is None:
+            raise Exception("User not found")
+        return SimpleNamespace(user=_as_user(record))
+
+    def update_user_by_id(self, user_id: str, attributes: dict) -> SimpleNamespace:
+        record = self._auth.users_by_id.get(user_id)
+        if record is None:
+            raise Exception("User not found")
+        if "user_metadata" in attributes:
+            record["user_metadata"] = dict(attributes["user_metadata"])
+        if "ban_duration" in attributes:
+            record["ban_duration"] = attributes["ban_duration"]
+        return SimpleNamespace(user=_as_user(record))
+
+
+def _as_user(record: dict) -> SimpleNamespace:
+    return SimpleNamespace(
+        id=record["id"], email=record["email"], user_metadata=record["user_metadata"]
+    )
+
 
 class FakeAuth:
     def __init__(self) -> None:
-        self._users_by_email: dict[str, dict] = {}
-        self._users_by_token: dict[str, dict] = {}
+        self.users_by_id: dict[str, dict] = {}
+        self.users_by_email: dict[str, dict] = {}
+        self.users_by_token: dict[str, dict] = {}
         self.signed_out_tokens: list[str] = []
         self.admin = FakeAdmin(self)
 
-    def sign_up(self, credentials: dict) -> SimpleNamespace:
-        email = credentials["email"]
-        password = credentials["password"]
-        metadata = dict(credentials["options"]["data"])
-        if email in self._users_by_email:
-            return SimpleNamespace(user=None, session=None)
-
+    def add_user(self, email: str, password: str, metadata: dict) -> dict:
+        """Create a user directly — used for roles that cannot self-register."""
         token = f"token-{email}"
         record = {
-            "id": f"user-{len(self._users_by_email) + 1}",
+            "id": f"user-{len(self.users_by_id) + 1}",
             "email": email,
             "password": password,
             "user_metadata": metadata,
             "token": token,
         }
-        self._users_by_email[email] = record
-        self._users_by_token[token] = record
+        self.users_by_id[record["id"]] = record
+        self.users_by_email[email] = record
+        self.users_by_token[token] = record
+        return record
+
+    def sign_up(self, credentials: dict) -> SimpleNamespace:
+        email = credentials["email"]
+        if email in self.users_by_email:
+            return SimpleNamespace(user=None, session=None)
+
+        record = self.add_user(
+            email=email,
+            password=credentials["password"],
+            metadata=dict(credentials["options"]["data"]),
+        )
         return SimpleNamespace(
-            user=SimpleNamespace(id=record["id"], email=email, user_metadata=metadata),
-            session=SimpleNamespace(access_token=token),
+            user=_as_user(record),
+            session=SimpleNamespace(access_token=record["token"]),
         )
 
     def sign_in_with_password(self, credentials: dict) -> SimpleNamespace:
-        email = credentials["email"]
-        password = credentials["password"]
-        record = self._users_by_email.get(email)
-        if record is None or record["password"] != password:
+        record = self.users_by_email.get(credentials["email"])
+        if record is None or record["password"] != credentials["password"]:
             raise Exception("Invalid login credentials")
         return SimpleNamespace(
-            user=SimpleNamespace(id=record["id"], email=email, user_metadata=record["user_metadata"]),
+            user=_as_user(record),
             session=SimpleNamespace(access_token=record["token"]),
         )
 
     def get_user(self, token: str) -> SimpleNamespace:
-        record = self._users_by_token.get(token)
+        record = self.users_by_token.get(token)
         if record is None:
             raise Exception("Invalid or expired token.")
-        return SimpleNamespace(
-            user=SimpleNamespace(
-                id=record["id"], email=record["email"], user_metadata=record["user_metadata"]
-            )
-        )
+        return SimpleNamespace(user=_as_user(record))
 
 
 class FakeSupabaseClient:
-    def __init__(self) -> None:
+    def __init__(self, db: FakeDatabase) -> None:
         self.auth = FakeAuth()
+        self.db = db
+
+    def table(self, name: str) -> FakeQuery:
+        return FakeQuery(self.db, name)
+
+
+class Seeder:
+    """Row factories so tests can arrange state without hand-writing dicts."""
+
+    def __init__(self, db: FakeDatabase) -> None:
+        self.db = db
+
+    def question(self, text: str = "Question", **pathway_weights: float) -> dict:
+        return self.db.insert(
+            "questions", {"text": text, "pathway_weights": pathway_weights}
+        )[0]
+
+    def program_module(
+        self, module_name: str, module_type: str = "mandatory", pathway: str | None = None
+    ) -> dict:
+        return self.db.insert(
+            "program_modules",
+            {"module_name": module_name, "module_type": module_type, "pathway": pathway},
+        )[0]
+
+    def lesson(self, module_id: str, title: str = "Lesson", order_index: int = 0) -> dict:
+        return self.db.insert(
+            "lessons", {"module_id": module_id, "title": title, "order_index": order_index}
+        )[0]
+
+    def attempt(self, student_id: str, status: str = "in_progress", **extra) -> dict:
+        return self.db.insert(
+            "assessment_attempts", {"student_id": student_id, "status": status, **extra}
+        )[0]
+
+    def answer(self, attempt_id: str, question_id: str, response_value: float) -> dict:
+        return self.db.insert(
+            "assessment_answers",
+            {
+                "attempt_id": attempt_id,
+                "question_id": question_id,
+                "response_value": response_value,
+            },
+        )[0]
+
+    def result(self, attempt_id: str, primary_pathway: str = "smet", **scores) -> dict:
+        row = {
+            "attempt_id": attempt_id,
+            "smet_score": 0.0,
+            "music_and_movement_score": 0.0,
+            "academia_score": 0.0,
+            "creative_art_score": 0.0,
+            "primary_pathway": primary_pathway,
+            "secondary_strengths": [],
+        }
+        row.update(scores)
+        return self.db.insert("assessment_results", row)[0]
+
+    def enrollment(
+        self, student_id: str, attempt_id: str, primary_pathway: str = "smet"
+    ) -> dict:
+        return self.db.insert(
+            "enrollments",
+            {
+                "student_id": student_id,
+                "attempt_id": attempt_id,
+                "primary_pathway": primary_pathway,
+            },
+        )[0]
+
+    def enrollment_module(
+        self,
+        enrollment_id: str,
+        module_name: str = "Public Speaking",
+        module_type: str = "mandatory",
+        status: str = "not_started",
+    ) -> dict:
+        return self.db.insert(
+            "enrollment_modules",
+            {
+                "enrollment_id": enrollment_id,
+                "module_name": module_name,
+                "module_type": module_type,
+                "status": status,
+            },
+        )[0]
+
+    def enrollment_lesson(
+        self,
+        enrollment_module_id: str,
+        title: str = "Lesson 1",
+        lesson_id: str = "lessons-1",
+        status: str = "not_started",
+    ) -> dict:
+        return self.db.insert(
+            "enrollment_lessons",
+            {
+                "enrollment_module_id": enrollment_module_id,
+                "lesson_id": lesson_id,
+                "title": title,
+                "status": status,
+            },
+        )[0]
+
+    def mentor_session(
+        self,
+        mentor_id: str,
+        student_id: str = "student-1",
+        scheduled_at: str = "2026-08-10T10:00:00+00:00",
+        venue: str | None = "Room A",
+        status: str = "scheduled",
+    ) -> dict:
+        return self.db.insert(
+            "mentor_sessions",
+            {
+                "mentor_id": mentor_id,
+                "student_id": student_id,
+                "scheduled_at": scheduled_at,
+                "venue": venue,
+                "status": status,
+            },
+        )[0]
+
+    def parent_link(self, parent_id: str, student_id: str) -> dict:
+        return self.db.insert(
+            "parent_links", {"parent_id": parent_id, "student_id": student_id}
+        )[0]
+
+    def notification(
+        self, user_id: str, event_type: str = "assessment_scored", message: str = "Ready", **extra
+    ) -> dict:
+        return self.db.insert(
+            "notifications",
+            {"user_id": user_id, "event_type": event_type, "message": message, **extra},
+        )[0]
 
 
 @pytest.fixture
-def fake_supabase_client() -> FakeSupabaseClient:
-    return FakeSupabaseClient()
+def db() -> FakeDatabase:
+    return FakeDatabase()
+
+
+@pytest.fixture
+def seed(db: FakeDatabase) -> Seeder:
+    return Seeder(db)
+
+
+@pytest.fixture
+def fake_supabase_client(db: FakeDatabase) -> FakeSupabaseClient:
+    return FakeSupabaseClient(db)
 
 
 @pytest.fixture
@@ -88,3 +439,46 @@ def client(fake_supabase_client: FakeSupabaseClient):
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def make_user(fake_supabase_client: FakeSupabaseClient):
+    """Create a user of any role and return their id plus auth headers."""
+
+    def _make(role: str | None, full_name: str = "Test User", email: str | None = None):
+        index = len(fake_supabase_client.auth.users_by_id) + 1
+        email = email or f"{role or 'roleless'}{index}@example.com"
+        metadata: dict = {"full_name": full_name}
+        if role is not None:
+            metadata["role"] = role
+        record = fake_supabase_client.auth.add_user(
+            email=email, password="longenough", metadata=metadata
+        )
+        return SimpleNamespace(
+            id=record["id"],
+            email=email,
+            token=record["token"],
+            headers={"Authorization": f"Bearer {record['token']}"},
+        )
+
+    return _make
+
+
+@pytest.fixture
+def student(make_user):
+    return make_user("student", full_name="Ama Student")
+
+
+@pytest.fixture
+def parent(make_user):
+    return make_user("parent", full_name="Kofi Parent")
+
+
+@pytest.fixture
+def mentor(make_user):
+    return make_user("mentor", full_name="Esi Mentor")
+
+
+@pytest.fixture
+def admin(make_user):
+    return make_user("admin", full_name="Yaw Admin")

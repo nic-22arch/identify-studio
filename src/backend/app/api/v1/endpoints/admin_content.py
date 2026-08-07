@@ -3,8 +3,14 @@ from fastapi import APIRouter, Depends, status
 from app.dependencies import CurrentUser, get_supabase_client, require_role
 from app.models.assessment import Question, QuestionRequest, QuestionUpdateRequest
 from app.models.auth import Role
-from app.models.mentor import CreateSessionRequest, MentorSession
-from app.models.program_module import ProgramModule, ProgramModuleRequest
+from app.models.mentor import CreateSessionRequest, MentorSession, UpdateSessionRequest
+from app.models.program_module import (
+    Lesson,
+    LessonRequest,
+    LessonUpdateRequest,
+    ProgramModule,
+    ProgramModuleRequest,
+)
 from app.services import assessment_service, mentor_service, program_module_service
 from supabase import Client
 
@@ -18,6 +24,25 @@ def create_session(
     client: Client = Depends(get_supabase_client),
 ) -> MentorSession:
     return mentor_service.create_session(client, body)
+
+
+@router.patch("/sessions/{session_id}", response_model=MentorSession)
+def update_session(
+    session_id: str,
+    body: UpdateSessionRequest,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> MentorSession:
+    return mentor_service.update_session(client, session_id, body)
+
+
+@router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+def cancel_session(
+    session_id: str,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> None:
+    mentor_service.cancel_session(client, session_id)
 
 
 @router.post("/questions", response_model=Question, status_code=status.HTTP_201_CREATED)
@@ -73,3 +98,45 @@ def delete_program_module(
     client: Client = Depends(get_supabase_client),
 ) -> None:
     program_module_service.delete_program_module(client, module_id)
+
+
+@router.get("/program-modules/{module_id}/lessons", response_model=list[Lesson])
+def list_lessons(
+    module_id: str,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> list[Lesson]:
+    return program_module_service.list_lessons(client, module_id)
+
+
+@router.post(
+    "/program-modules/{module_id}/lessons",
+    response_model=Lesson,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_lesson(
+    module_id: str,
+    body: LessonRequest,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> Lesson:
+    return program_module_service.create_lesson(client, module_id, body)
+
+
+@router.patch("/lessons/{lesson_id}", response_model=Lesson)
+def update_lesson(
+    lesson_id: str,
+    body: LessonUpdateRequest,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> Lesson:
+    return program_module_service.update_lesson(client, lesson_id, body)
+
+
+@router.delete("/lessons/{lesson_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_lesson(
+    lesson_id: str,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> None:
+    program_module_service.delete_lesson(client, lesson_id)

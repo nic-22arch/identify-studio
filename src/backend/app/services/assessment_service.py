@@ -1,11 +1,15 @@
+from datetime import UTC, datetime
+
 from fastapi import HTTPException, status
 
 from app.models.assessment import (
     AnswerSubmission,
     AssessmentResult,
+    CurrentAttempt,
     Pathway,
     PathwayScore,
     Question,
+    SavedAnswer,
 )
 from app.services import notification_service
 from app.services.scoring_service import score_assessment
@@ -44,6 +48,34 @@ def update_question(
     if not response.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Question not found.")
     return Question(**response.data[0])
+
+
+def get_current_attempt(client: Client, student_id: str) -> CurrentAttempt:
+    """Return the student's in-progress attempt so they can resume (UC-001 alt flow)."""
+    attempt_response = (
+        client.table("assessment_attempts")
+        .select("*")
+        .eq("student_id", student_id)
+        .eq("status", "in_progress")
+        .order("started_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    if not attempt_response.data:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No in-progress assessment to resume.",
+        )
+    attempt = attempt_response.data[0]
+
+    answers_response = (
+        client.table("assessment_answers").select("*").eq("attempt_id", attempt["id"]).execute()
+    )
+    return CurrentAttempt(
+        attempt_id=attempt["id"],
+        started_at=str(attempt["started_at"]),
+        answers=[SavedAnswer(**row) for row in answers_response.data],
+    )
 
 
 def start_attempt(client: Client, student_id: str) -> dict:
@@ -100,7 +132,10 @@ def finalize_attempt(client: Client, attempt_id: str) -> AssessmentResult:
         "secondary_strengths": [pathway.value for pathway in secondary],
     }
     client.table("assessment_results").insert(result_row).execute()
-    client.table("assessment_attempts").update({"status": "completed"}).eq("id", attempt_id).execute()
+    # completed_at is what the dashboard orders by when picking a student's latest result.
+    client.table("assessment_attempts").update(
+        {"status": "completed", "completed_at": datetime.now(UTC).isoformat()}
+    ).eq("id", attempt_id).execute()
     _enroll_student(client, student_id, attempt_id, primary)
     notification_service.notify(
         client,
@@ -153,7 +188,8 @@ def _enroll_student(client: Client, student_id: str, attempt_id: str, primary_pa
         for row in catalog_rows
     ]
     if module_rows:
-        client.table("enrollment_modules").insert(module_rows).execute()
+        inserted_modules = client.table("enrollment_modules").insert(module_rows).execute()
+        _enroll_lessons(client, catalog_rows, inserted_modules.data)
     notification_service.notify(
         client,
         student_id,
@@ -161,6 +197,34 @@ def _enroll_student(client: Client, student_id: str, attempt_id: str, primary_pa
         f"You've been enrolled in your personalized {primary_pathway.value} program.",
     )
     return enrollment
+
+
+def _enroll_lessons(
+    client: Client, catalog_rows: list[dict], inserted_enrollment_modules: list[dict]
+) -> None:
+    """Create per-student enrollment_lessons for every lesson in the enrolled modules."""
+    module_id_to_enrollment_module_id = {
+        catalog["id"]: em["id"]
+        for catalog, em in zip(catalog_rows, inserted_enrollment_modules, strict=True)
+    }
+    if not module_id_to_enrollment_module_id:
+        return
+    lessons_response = (
+        client.table("lessons")
+        .select("*")
+        .in_("module_id", list(module_id_to_enrollment_module_id.keys()))
+        .execute()
+    )
+    lesson_rows = [
+        {
+            "enrollment_module_id": module_id_to_enrollment_module_id[lesson["module_id"]],
+            "lesson_id": lesson["id"],
+            "title": lesson["title"],
+        }
+        for lesson in lessons_response.data
+    ]
+    if lesson_rows:
+        client.table("enrollment_lessons").insert(lesson_rows).execute()
 
 
 def get_result(client: Client, attempt_id: str) -> AssessmentResult:

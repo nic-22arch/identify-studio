@@ -45,3 +45,14 @@ class AssessmentResult(BaseModel):
     scores: list[PathwayScore]
     primary_pathway: Pathway
     secondary_strengths: list[Pathway]
+
+
+class SavedAnswer(BaseModel):
+    question_id: str
+    response_value: float
+
+
+class CurrentAttempt(BaseModel):
+    attempt_id: str
+    started_at: str
+    answers: list[SavedAnswer]

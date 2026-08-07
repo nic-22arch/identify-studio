@@ -32,6 +32,19 @@ def test_register_with_admin_role_returns_422(client):
     assert response.status_code == 422
 
 
+def test_register_student_without_parental_consent_returns_422(client):
+    response = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "kid@example.com",
+            "password": "longenough",
+            "full_name": "Kid",
+            "role": "student",
+        },
+    )
+    assert response.status_code == 422
+
+
 def test_register_success_returns_201(client):
     response = client.post(
         "/api/v1/auth/register",
@@ -40,6 +53,8 @@ def test_register_success_returns_201(client):
             "password": "longenough",
             "full_name": "New User",
             "role": "student",
+            "parental_consent": True,
+            "parent_email": "guardian@example.com",
         },
     )
     assert response.status_code == 201
@@ -48,6 +63,8 @@ def test_register_success_returns_201(client):
     assert body["user"]["email"] == "new@example.com"
     assert body["user"]["full_name"] == "New User"
     assert body["user"]["role"] == "student"
+    assert body["user"]["parental_consent"] is True
+    assert body["user"]["parent_email"] == "guardian@example.com"
 
 
 def test_register_duplicate_email_returns_400(client):

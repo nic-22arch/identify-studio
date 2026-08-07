@@ -16,11 +16,20 @@ class ModuleStatus(StrEnum):
     COMPLETED = "completed"
 
 
+class EnrollmentLesson(BaseModel):
+    id: str
+    enrollment_module_id: str
+    lesson_id: str
+    title: str
+    status: ModuleStatus
+
+
 class EnrollmentModule(BaseModel):
     id: str
     module_name: str
     module_type: ModuleType
     status: ModuleStatus
+    lessons: list[EnrollmentLesson] = []
 
 
 class Enrollment(BaseModel):
@@ -34,3 +43,11 @@ class DashboardResponse(BaseModel):
     result: AssessmentResult
     enrollment: Enrollment
     progress_percentage: float
+
+
+class ModuleStatusUpdate(BaseModel):
+    status: ModuleStatus
+
+
+class LessonStatusUpdate(BaseModel):
+    status: ModuleStatus

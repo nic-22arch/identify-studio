@@ -4,13 +4,25 @@ from app.models.auth import Role
 from supabase import Client
 
 
-def register_user(client: Client, email: str, password: str, full_name: str, role: Role) -> dict:
+def register_user(
+    client: Client,
+    email: str,
+    password: str,
+    full_name: str,
+    role: Role,
+    parental_consent: bool = False,
+    parent_email: str | None = None,
+) -> dict:
+    metadata: dict = {"full_name": full_name, "role": role.value}
+    if role == Role.STUDENT:
+        metadata["parental_consent"] = parental_consent
+        metadata["parent_email"] = parent_email
     try:
         response = client.auth.sign_up(
             {
                 "email": email,
                 "password": password,
-                "options": {"data": {"full_name": full_name, "role": role.value}},
+                "options": {"data": metadata},
             }
         )
     except Exception as exc:

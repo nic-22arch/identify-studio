@@ -1,6 +1,6 @@
 from enum import StrEnum
 
-from pydantic import BaseModel, EmailStr, field_validator
+from pydantic import BaseModel, EmailStr, field_validator, model_validator
 
 
 class Role(StrEnum):
@@ -15,6 +15,8 @@ class RegisterRequest(BaseModel):
     password: str
     full_name: str
     role: Role
+    parental_consent: bool = False
+    parent_email: EmailStr | None = None
 
     @field_validator("password")
     @classmethod
@@ -32,6 +34,15 @@ class RegisterRequest(BaseModel):
                 "mentor and admin accounts are created by an administrator."
             )
         return v
+
+    @model_validator(mode="after")
+    def student_requires_parental_consent(self) -> "RegisterRequest":
+        # NFR-005: student age range 12–18 requires parental consent + a contact email.
+        if self.role == Role.STUDENT and (not self.parental_consent or not self.parent_email):
+            raise ValueError(
+                "Student registration requires parental_consent=true and parent_email."
+            )
+        return self
 
 
 class LoginRequest(BaseModel):
