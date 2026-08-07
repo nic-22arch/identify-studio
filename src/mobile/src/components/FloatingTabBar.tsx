@@ -69,12 +69,12 @@ function TabButton({ label, icon, iconActive, isFocused, ...pressableProps }: Ta
       <Animated.View style={animatedStyle}>
         {isFocused ? (
           <View style={styles.activePill}>
-            <Ionicons name={iconActive} size={18} color={colors.textInverse} />
+            <Ionicons name={iconActive} size={22} color={colors.textInverse} />
             <Text style={styles.activeLabel}>{label}</Text>
           </View>
         ) : (
           <View style={styles.inactivePill}>
-            <Ionicons name={icon} size={20} color={colors.textMuted} />
+            <Ionicons name={icon} size={24} color={colors.textMuted} />
           </View>
         )}
       </Animated.View>
@@ -111,33 +111,33 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radii.pill,
-    paddingVertical: 8,
-    paddingHorizontal: 8,
-    gap: 4,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    gap: 6,
     ...shadows.card,
   },
   tabButton: {
-    minWidth: 56,
+    minWidth: 64,
     alignItems: "center",
     justifyContent: "center",
   },
   activePill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
+    gap: 8,
+    paddingVertical: 13,
+    paddingHorizontal: 20,
     borderRadius: radii.pill,
     backgroundColor: colors.navy,
   },
   activeLabel: {
     color: colors.textInverse,
     fontWeight: "700",
-    fontSize: 13,
+    fontSize: 14,
   },
   inactivePill: {
-    width: 44,
-    height: 44,
+    width: 52,
+    height: 52,
     alignItems: "center",
     justifyContent: "center",
   },
