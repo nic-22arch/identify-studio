@@ -19,13 +19,13 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 export function PathwayDonutChart({ scores }: PathwayDonutChartProps) {
   const total = scores.reduce((sum, s) => sum + s.percentage, 0) || 1;
 
-  let cumulative = 0;
-  const segments = scores.map((score) => {
+  const segments = scores.map((score, index) => {
     const fraction = score.percentage / total;
     const arcLength = fraction * CIRCUMFERENCE;
-    const dashOffset = -cumulative;
-    cumulative += arcLength;
-    return { score, arcLength, dashOffset };
+    const priorArcLength = scores
+      .slice(0, index)
+      .reduce((sum, s) => sum + (s.percentage / total) * CIRCUMFERENCE, 0);
+    return { score, arcLength, dashOffset: -priorArcLength };
   });
 
   return (

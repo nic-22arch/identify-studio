@@ -1,0 +1,7 @@
+{
+  "buildCommand": "cd src/mobile && npm install && npx expo export --platform web",
+  "outputDirectory": "src/mobile/dist",
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index" }
+  ]
+}
