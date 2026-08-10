@@ -151,7 +151,7 @@ python -m coverage report -m                # 99% statement coverage
 | D-2 | Medium | `assessment_service.submit_answers` inserts rather than upserts. `assessment_answers` has primary key `(attempt_id, question_id)`, so a student who resumes and re-answers a question will hit a duplicate-key error against a real database. | US-001 (resume flow) | Open |
 | D-3 | Low | `mentor_service.create_session` does not verify that `mentor_id` belongs to an account with the mentor role, so a session can be scheduled against any user id. | FR-012 | Open |
 | D-4 | Low | Push and email delivery are no-op placeholders (`notification_service._send_push_placeholder`/`_send_email_placeholder`) pending provider selection (ADR-012); only the in-app `notifications` table is written. | FR-013, US-009 | Open by design |
-| D-5 | Low | The frontend (`frontend/`) has no automated tests and no test runner configured; `make test` covers the backend only. | — | Open |
+| D-5 | Low | The mobile app (`src/mobile/`) has `jest-expo` wired into `make test`, but no actual test cases have been written yet. | — | Open |
 | F-1 | Medium | `finalize_attempt` marked an attempt `completed` without setting `completed_at`, while `get_dashboard` orders completed attempts by `completed_at` to choose the latest — a student with more than one completed attempt could be shown a stale result. Found by `test_submit_assessment_marks_attempt_completed`. | FR-007 | Fixed |
 
 Defects D-1 to D-3 should be raised as GitHub issues and fixed before the client demo.
