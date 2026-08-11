@@ -104,7 +104,7 @@ export default function SignUp() {
         parentConsent,
       });
 
-      router.replace("/home");
+      router.replace("/assessment");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
     } finally {

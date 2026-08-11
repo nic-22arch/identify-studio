@@ -51,7 +51,9 @@ def create_question(
     _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
     client: Client = Depends(get_supabase_client),
 ) -> Question:
-    return assessment_service.create_question(client, body.text, body.pathway_weights)
+    return assessment_service.create_question(
+        client, body.text, body.question_type, body.pathway_weights, body.options
+    )
 
 
 @router.patch("/questions/{question_id}", response_model=Question)
@@ -61,7 +63,9 @@ def update_question(
     _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
     client: Client = Depends(get_supabase_client),
 ) -> Question:
-    return assessment_service.update_question(client, question_id, body.text, body.pathway_weights)
+    return assessment_service.update_question(
+        client, question_id, body.text, body.question_type, body.pathway_weights, body.options
+    )
 
 
 @router.get("/program-modules", response_model=list[ProgramModule])

@@ -23,6 +23,27 @@ def test_created_question_appears_in_the_assessment(client, admin):
     assert [question["text"] for question in questions] == ["I like solving puzzles"]
 
 
+def test_admin_creates_a_multiple_choice_question(client, db, admin):
+    response = client.post(
+        "/api/v1/admin/questions",
+        json={
+            "text": "Pick one",
+            "question_type": "multiple_choice",
+            "options": [
+                {"id": "opt_smet", "label": "Build something", "pathway_weights": {"smet": 1.0}},
+                {"id": "opt_art", "label": "Draw something", "pathway_weights": {"creative_art": 1.0}},
+            ],
+        },
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["question_type"] == "multiple_choice"
+    assert [option["id"] for option in body["options"]] == ["opt_smet", "opt_art"]
+    assert len(db.rows("questions")) == 1
+
+
 def test_creating_a_question_with_unknown_pathway_returns_422(client, admin):
     response = client.post(
         "/api/v1/admin/questions",

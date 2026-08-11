@@ -52,9 +52,9 @@ export const spacing = {
 
 export const pathwayColors = {
   smet: "#3d7fff",
-  music_creative_arts: "#ec4899",
-  movement: "#34d399",
-  academic_excellence: "#d9a441",
+  music_and_movement: "#34d399",
+  academia: "#d9a441",
+  creative_art: "#ec4899",
 } as const;
 
 export const shadows = {

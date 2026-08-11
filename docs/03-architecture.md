@@ -46,9 +46,9 @@ flowchart LR
 
 | Table | Key columns | Notes |
 |-------|------------|-------|
-| `questions` | `id`, `text`, `pathway_weights (jsonb)` | Maps a question to a weight per pathway (SMET / Music and Movement / Academia / Creative Art — see ADR-005) |
+| `questions` | `id`, `text`, `question_type` (`likert`/`multiple_choice`), `pathway_weights (jsonb)`, `options (jsonb)` | Likert questions carry a weight per pathway directly; multiple-choice questions carry `pathway_weights` per option instead (each option maps to one pathway) — pathways per ADR-005: SMET / Music and Movement / Academia / Creative Art |
 | `assessment_attempts` | `id`, `student_id (FK → auth.users)`, `status`, `started_at`, `completed_at` | One row per assessment attempt |
-| `assessment_answers` | `attempt_id (FK)`, `question_id (FK)`, `response_value` | One row per answered question |
+| `assessment_answers` | `attempt_id (FK)`, `question_id (FK)`, `response_value`, `selected_option_id` | One row per answered question — `response_value` for likert, `selected_option_id` for multiple_choice |
 | `assessment_results` | `attempt_id (FK)`, per-pathway percentage scores, `primary_pathway`, `secondary_strengths`, `computed_at` | Written once by the scoring service on submit |
 
 `Pathway` itself is a fixed 4-value enum in code (`app/models/assessment.py`), not a database table, since the four pathways are a stable part of the IDENTIFY Studio methodology.

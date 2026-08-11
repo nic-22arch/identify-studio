@@ -79,7 +79,9 @@ def test_current_attempt_returns_saved_answers_so_student_can_resume(
     assert response.status_code == 200
     body = response.json()
     assert body["attempt_id"] == attempt["id"]
-    assert body["answers"] == [{"question_id": question["id"], "response_value": 4.0}]
+    assert body["answers"] == [
+        {"question_id": question["id"], "response_value": 4.0, "selected_option_id": None}
+    ]
 
 
 def test_current_attempt_ignores_completed_attempts(client, seed, student):
@@ -114,6 +116,7 @@ def test_submit_answers_persists_responses(client, db, seed, student):
             "attempt_id": attempt["id"],
             "question_id": question["id"],
             "response_value": 3.0,
+            "selected_option_id": None,
         }
     ]
 
@@ -128,6 +131,54 @@ def test_submit_answers_rejects_out_of_range_response_value(client, seed, studen
     )
 
     assert response.status_code == 422
+
+
+def test_submit_answers_persists_a_multiple_choice_response(client, db, seed, student):
+    question = seed.mc_question("Pick one", opt_smet="smet", opt_art="creative_art")
+    attempt = seed.attempt(student.id)
+
+    response = client.post(
+        f"/api/v1/assessments/{attempt['id']}/answers",
+        json={"answers": [{"question_id": question["id"], "selected_option_id": "opt_smet"}]},
+    )
+
+    assert response.status_code == 204
+    assert db.rows("assessment_answers") == [
+        {
+            "attempt_id": attempt["id"],
+            "question_id": question["id"],
+            "response_value": None,
+            "selected_option_id": "opt_smet",
+        }
+    ]
+
+
+def test_submit_answers_rejects_likert_answer_missing_response_value(client, seed, student):
+    question = seed.question("I enjoy building things", smet=1.0)
+    attempt = seed.attempt(student.id)
+
+    response = client.post(
+        f"/api/v1/assessments/{attempt['id']}/answers",
+        json={"answers": [{"question_id": question["id"]}]},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == f"Question {question['id']} requires response_value."
+
+
+def test_submit_answers_rejects_multiple_choice_answer_missing_selected_option(
+    client, seed, student
+):
+    question = seed.mc_question("Pick one", opt_smet="smet", opt_art="creative_art")
+    attempt = seed.attempt(student.id)
+
+    response = client.post(
+        f"/api/v1/assessments/{attempt['id']}/answers",
+        json={"answers": [{"question_id": question["id"]}]},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == f"Question {question['id']} requires selected_option_id."
 
 
 def test_submit_assessment_scores_and_returns_primary_pathway(client, seed, student):

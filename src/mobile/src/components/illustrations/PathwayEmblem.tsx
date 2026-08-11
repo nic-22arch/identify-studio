@@ -26,29 +26,25 @@ export function PathwayEmblem({ pathway, size = 28 }: PathwayEmblemProps) {
           ))}
         </Svg>
       );
-    case "music_creative_arts":
+    case "music_and_movement":
       return (
         <Svg width={size} height={size} viewBox="0 0 100 100">
           <Circle cx={32} cy={72} r={14} fill={color} />
           <Rect x={44} y={20} width={6} height={52} fill={color} />
           <Path d="M50 20 Q78 26 50 42 Z" fill={color} />
+          <Circle cx={66} cy={24} r={8} fill={color} opacity={0.5} />
         </Svg>
       );
-    case "movement":
+    case "creative_art":
       return (
         <Svg width={size} height={size} viewBox="0 0 100 100">
-          <Circle cx={66} cy={24} r={10} fill={color} />
-          <Path
-            d="M20 78 L42 58 L54 66 L80 40"
-            stroke={color}
-            strokeWidth={9}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
+          <Ellipse cx={50} cy={50} rx={38} ry={28} stroke={color} strokeWidth={6} fill="none" />
+          <Circle cx={36} cy={40} r={6} fill={color} />
+          <Circle cx={58} cy={34} r={6} fill={color} />
+          <Circle cx={68} cy={54} r={6} fill={color} />
         </Svg>
       );
-    case "academic_excellence":
+    case "academia":
       return (
         <Svg width={size} height={size} viewBox="0 0 100 100">
           <Polygon points="50,24 88,42 50,60 12,42" fill={color} />

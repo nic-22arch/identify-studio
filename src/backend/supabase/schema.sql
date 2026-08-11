@@ -5,7 +5,9 @@
 create table if not exists questions (
     id uuid primary key default gen_random_uuid(),
     text text not null,
-    pathway_weights jsonb not null -- e.g. {"smet": 1.0, "creative_art": 0.0, ...}
+    question_type text not null default 'likert' check (question_type in ('likert', 'multiple_choice')),
+    pathway_weights jsonb not null default '{}'::jsonb, -- e.g. {"smet": 1.0, "creative_art": 0.0, ...}; empty for multiple_choice (weights live per-option below)
+    options jsonb -- array of {id, label, pathway_weights} for multiple_choice questions; null for likert
 );
 
 create table if not exists assessment_attempts (
@@ -19,7 +21,8 @@ create table if not exists assessment_attempts (
 create table if not exists assessment_answers (
     attempt_id uuid not null references assessment_attempts (id),
     question_id uuid not null references questions (id),
-    response_value numeric not null check (response_value between 1 and 5),
+    response_value numeric check (response_value is null or response_value between 1 and 5), -- likert questions only
+    selected_option_id text, -- multiple_choice questions only
     primary key (attempt_id, question_id)
 );
 
