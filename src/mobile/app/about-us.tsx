@@ -48,7 +48,7 @@ export default function AboutUs() {
           </View>
 
           <Text style={styles.mission}>
-            IDENTIFYHub helps Junior High School students discover their strengths across four
+            Identify Studio Engine helps Junior High School students discover their strengths across four
             pathways — SMET, Music & Creative Arts, Movement, and Academic Excellence — and turns
             that into a personalized program of lessons, mentor coaching, and classes.
           </Text>

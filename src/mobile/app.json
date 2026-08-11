@@ -1,16 +1,16 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "Identify Studio Engine",
+    "slug": "identifyhub",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "scheme": "identifyhub",
+    "scheme": "identify-studio-engine",
     "backgroundColor": "#020617",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.cachecrew.identifyhub"
+      "bundleIdentifier": "com.cachecrew.identifystudioengine"
     },
     "android": {
       "adaptiveIcon": {
@@ -20,7 +20,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.cachecrew.identifyhub"
+      "package": "com.cachecrew.identifystudioengine"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -36,6 +36,13 @@
     },
     "runtimeVersion": {
       "policy": "appVersion"
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "97235016-af1a-4734-ba51-b79edd3c45b6"
+      }
+    },
+    "owner": "richmondkorsahs-team"
   }
 }

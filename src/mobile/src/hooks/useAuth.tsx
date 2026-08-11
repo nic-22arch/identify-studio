@@ -13,18 +13,18 @@ import { ApiError } from "../api/client";
 import * as authApi from "../api/auth";
 import type { AuthUser } from "../types/user";
 
-const TOKEN_KEY = "identifyhub:auth-token";
-const USER_KEY = "identifyhub:auth-user";
-const ONBOARDED_KEY = "identifyhub:has-onboarded";
+const TOKEN_KEY = "identify-studio-engine:auth-token";
+const USER_KEY = "identify-studio-engine:auth-user";
+const ONBOARDED_KEY = "identify-studio-engine:has-onboarded";
 
 // Dev-only bypass so the app is usable while the backend's Supabase project
 // isn't configured yet (see src/backend/.env). Remove once real login/signup
 // hit a live backend.
 const SIGN_IN_DISABLED = true;
 const TEST_ACCOUNT = {
-  email: "test@identifyhub.dev",
+  email: "test@identifystudioengine.dev",
   password: "test1234",
-  user: { id: "test-user", email: "test@identifyhub.dev", full_name: "Test User" },
+  user: { id: "test-user", email: "test@identifystudioengine.dev", full_name: "Test User" },
 };
 
 // In-memory dummy directory so both Sign In *and* Sign Up are demoable

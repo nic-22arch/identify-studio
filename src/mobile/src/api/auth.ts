@@ -31,7 +31,7 @@ export async function logout(token: string): Promise<void> {
   await apiRequest<void>("/auth/logout", { method: "POST", token });
 }
 
-const EXTRAS_KEY_PREFIX = "identifyhub:registration-extras:";
+const EXTRAS_KEY_PREFIX = "identify-studio-engine:registration-extras:";
 
 // TODO: backend doesn't persist DOB/consent yet — swap to RegisterRequest fields
 // (src/backend/app/models/auth.py) once the model supports them, then drop this

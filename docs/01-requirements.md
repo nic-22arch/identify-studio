@@ -1,8 +1,10 @@
 # 01 - Requirements Baseline
 
+> **Naming update (2026-08-10):** The project was originally named "IdentifyHub." The client later suggested "Identify Studio Hub" as an alternative; the team settled on **Identify Studio Engine** as the final product name going forward. Historical documents (sprint reviews, individual evidence, the original client brief) may still reference "IdentifyHub" and reflect the project's state at time of writing.
+
 ## 1. System overview
 
-IDENTIFYHub is a cross-platform web and mobile application built for Passionate Potential to help students aged 12–18 identify and develop their talents through a structured digital assessment and a personalized learning experience.
+Identify Studio Engine is a cross-platform web and mobile application built for Passionate Potential to help students aged 12–18 identify and develop their talents through a structured digital assessment and a personalized learning experience.
 
 Students complete the **IDENTIFY Assessment**, which evaluates their strengths across four development pathways:
 

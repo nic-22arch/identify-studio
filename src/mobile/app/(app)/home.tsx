@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Animated, {
   Extrapolation,
+  FadeInDown,
   interpolate,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -14,6 +15,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { getMyLatestResult } from "../../src/api/assessments";
 import {
   getMyProgram,
+  PROGRAM_ACCENT,
   PROGRAM_ICON,
   PROGRAM_STATUS_COLOR,
   PROGRAM_TYPE_LABEL,
@@ -26,18 +28,23 @@ import { EmptyState } from "../../src/components/EmptyState";
 import { NotificationBell } from "../../src/components/NotificationBell";
 import { PathwayDonutChart } from "../../src/components/PathwayDonutChart";
 import { PathwayScoreCard } from "../../src/components/PathwayScoreCard";
-import { ProgressBar } from "../../src/components/ProgressBar";
 import { SectionHeader } from "../../src/components/SectionHeader";
 import { EmptyAssessment } from "../../src/components/illustrations/EmptyAssessment";
 import { PathwayEmblem } from "../../src/components/illustrations/PathwayEmblem";
 import { useAuth } from "../../src/hooks/useAuth";
+import { useCountUp } from "../../src/hooks/useCountUp";
 import { colors, radii, shadows, spacing, typography } from "../../src/theme/tokens";
 import { PATHWAY_META, type AssessmentResult } from "../../src/types/pathway";
 
 const HEADER_CONTENT_HEIGHT = 64;
 const HEADER_BLUR_RANGE = 32;
 
-const ASSESSMENT_TARGET = 1;
+function timeOfDayGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
 
 export default function Home() {
   const { user } = useAuth();
@@ -76,11 +83,12 @@ export default function Home() {
   const secondaryPathway = result?.secondary_strengths[0];
   const secondaryScore = result?.scores.find((s) => s.pathway === secondaryPathway);
 
-  const focusScore = result?.scores.reduce((lowest, score) =>
+  const growthScore = result?.scores.reduce((lowest, score) =>
     score.percentage < lowest.percentage ? score : lowest,
   );
 
   const primaryScore = result?.scores.find((s) => s.pathway === result.primary_pathway);
+  const primaryAnimated = useCountUp(primaryScore?.percentage ?? 0);
 
   return (
     <SafeAreaView style={styles.fill} edges={["bottom", "left", "right"]}>
@@ -92,8 +100,10 @@ export default function Home() {
           <View style={styles.headerLeft}>
             <Avatar initial={initial} />
             <View>
-              <Text style={styles.greeting}>Hi, {firstName}</Text>
-              <Text style={styles.greetingSub}>Welcome back</Text>
+              <Text style={styles.greeting}>
+                {timeOfDayGreeting()}, {firstName}
+              </Text>
+              <Text style={styles.greetingSub}>Here&apos;s where you stand today</Text>
             </View>
           </View>
           <NotificationBell />
@@ -120,24 +130,25 @@ export default function Home() {
           </Card>
         ) : (
           <>
-            <View style={styles.statCell}>
-              <Text style={styles.statLabel}>Assessments</Text>
-              <Text style={styles.statValue}>1/{ASSESSMENT_TARGET}</Text>
-              <ProgressBar percentage={(1 / ASSESSMENT_TARGET) * 100} color={colors.navy} />
-            </View>
+            <Animated.View entering={FadeInDown.duration(400).springify().damping(18)}>
+              <Card variant="dark" style={styles.primaryCard}>
+                <View style={styles.primaryEyebrowRow}>
+                  <Ionicons name="trophy" size={13} color={colors.gold} />
+                  <Text style={styles.primaryEyebrow}>Your Career Pathway</Text>
+                </View>
+                <View style={styles.primaryLabelRow}>
+                  <PathwayEmblem pathway={result.primary_pathway} size={24} />
+                  <Text style={styles.primaryLabel}>{PATHWAY_META[result.primary_pathway].label}</Text>
+                </View>
+                <Text style={styles.primaryPercentage}>{Math.round(primaryAnimated)}%</Text>
+                <Text style={styles.primaryHint}>This is where you shine brightest — keep building on it.</Text>
+              </Card>
+            </Animated.View>
 
-            <Card variant="dark" style={styles.primaryCard}>
-              <Text style={styles.primaryEyebrow}>Career Pathway</Text>
-              <View style={styles.primaryLabelRow}>
-                <PathwayEmblem pathway={result.primary_pathway} size={24} />
-                <Text style={styles.primaryLabel}>{PATHWAY_META[result.primary_pathway].label}</Text>
-              </View>
-              <Text style={styles.primaryPercentage}>
-                {Math.round(primaryScore?.percentage ?? 0)}%
-              </Text>
-            </Card>
-
-            <View style={styles.pairRow}>
+            <Animated.View
+              entering={FadeInDown.delay(80).duration(400).springify().damping(18)}
+              style={styles.pairRow}
+            >
               {secondaryScore ? (
                 <PathwayScoreCard
                   eyebrow="Secondary Strength"
@@ -145,35 +156,47 @@ export default function Home() {
                   percentage={secondaryScore.percentage}
                 />
               ) : null}
-              {focusScore ? (
+              {growthScore ? (
                 <PathwayScoreCard
-                  eyebrow="Focus Area"
-                  pathway={focusScore.pathway}
-                  percentage={focusScore.percentage}
+                  eyebrow="Growth Opportunity"
+                  pathway={growthScore.pathway}
+                  percentage={growthScore.percentage}
+                  accent="growth"
                 />
               ) : null}
-            </View>
+            </Animated.View>
 
-            <Card variant="dark" style={styles.sectionCard}>
-              <Text style={styles.sectionTitleDark}>Pathway Breakdown</Text>
-              <PathwayDonutChart scores={result.scores} />
-            </Card>
+            <Animated.View entering={FadeInDown.delay(160).duration(400).springify().damping(18)}>
+              <Card variant="dark" style={styles.sectionCard}>
+                <Text style={styles.sectionTitleDark}>Pathway Breakdown</Text>
+                <PathwayDonutChart scores={result.scores} />
+              </Card>
+            </Animated.View>
 
-            <SectionHeader title="Your Program" />
-            {program.map((item) => {
+            <Animated.View entering={FadeInDown.delay(220).duration(400).springify().damping(18)}>
+              <SectionHeader title="Your Program" />
+            </Animated.View>
+            {program.map((item, i) => {
               const statusColor = PROGRAM_STATUS_COLOR[item.status ?? "upcoming"];
               return (
-                <Card key={item.id} style={styles.programCard}>
-                  <View style={[styles.programIcon, { backgroundColor: `${statusColor}1a` }]}>
-                    <Ionicons name={PROGRAM_ICON[item.type]} size={20} color={statusColor} />
-                  </View>
-                  <View style={styles.programInfo}>
-                    <Text style={styles.programTitle}>{item.title}</Text>
-                    <Text style={styles.programMeta}>
-                      {PROGRAM_TYPE_LABEL[item.type]} · {item.nextDate}
-                    </Text>
-                  </View>
-                </Card>
+                <Animated.View
+                  key={item.id}
+                  entering={FadeInDown.delay(240 + i * 40).duration(350).springify().damping(18)}
+                >
+                  <Card
+                    style={[styles.programCard, { borderLeftWidth: 3, borderLeftColor: PROGRAM_ACCENT[item.type] }]}
+                  >
+                    <View style={[styles.programIcon, { backgroundColor: `${statusColor}1a` }]}>
+                      <Ionicons name={PROGRAM_ICON[item.type]} size={20} color={statusColor} />
+                    </View>
+                    <View style={styles.programInfo}>
+                      <Text style={styles.programTitle}>{item.title}</Text>
+                      <Text style={styles.programMeta}>
+                        {PROGRAM_TYPE_LABEL[item.type]} · {item.nextDate}
+                      </Text>
+                    </View>
+                  </Card>
+                </Animated.View>
               );
             })}
           </>
@@ -244,13 +267,18 @@ const styles = StyleSheet.create({
   primaryCard: {
     ...shadows.hero,
   },
+  primaryEyebrowRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 8,
+  },
   primaryEyebrow: {
     color: "rgba(255,255,255,0.6)",
     fontSize: 12,
     fontWeight: "600",
     textTransform: "uppercase",
     letterSpacing: 0.5,
-    marginBottom: 8,
   },
   primaryLabelRow: {
     flexDirection: "row",
@@ -267,24 +295,14 @@ const styles = StyleSheet.create({
     ...typography.display,
     color: colors.textInverse,
   },
+  primaryHint: {
+    color: "rgba(255,255,255,0.6)",
+    fontSize: 13,
+    marginTop: 6,
+  },
   pairRow: {
     flexDirection: "row",
     gap: spacing.md,
-  },
-  statCell: {
-    gap: 6,
-  },
-  statLabel: {
-    color: colors.navy,
-    fontSize: 12,
-    fontWeight: "600",
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
-  },
-  statValue: {
-    color: colors.navy,
-    fontSize: 18,
-    fontWeight: "800",
   },
   sectionCard: {},
   sectionTitleDark: {

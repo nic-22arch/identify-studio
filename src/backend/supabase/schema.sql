@@ -1,4 +1,4 @@
--- IDENTIFYHub assessment domain schema (FR-002/003/004).
+-- Identify Studio Engine assessment domain schema (FR-002/003/004).
 -- Apply against a real Supabase project's SQL editor once one exists (see docs/03-architecture.md, Section 2).
 -- Identity/roles live in Supabase Auth (auth.users) and are not defined here.
 
