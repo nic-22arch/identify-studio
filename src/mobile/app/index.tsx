@@ -13,11 +13,12 @@ const MIN_SPLASH_MS = 900;
 
 export default function Splash() {
   const { isLoading, isFirstLaunch, token } = useAuth();
-  const mountedAt = useRef(Date.now());
+  const mountedAt = useRef(0);
   const opacity = useSharedValue(0);
   const scale = useSharedValue(0.92);
 
   useEffect(() => {
+    mountedAt.current = Date.now();
     opacity.value = withTiming(1, { duration: 500 });
     scale.value = withTiming(1, { duration: 500 });
   }, [opacity, scale]);
