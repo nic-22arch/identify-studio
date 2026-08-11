@@ -10,7 +10,7 @@ import { ScreenBackground } from "../src/components/ScreenBackground";
 import { SectionHeader } from "../src/components/SectionHeader";
 import { colors, radii, spacing, typography } from "../src/theme/tokens";
 
-const APP_LOCK_KEY = "identifyhub:app-lock-enabled";
+const APP_LOCK_KEY = "identify-studio-engine:app-lock-enabled";
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
 

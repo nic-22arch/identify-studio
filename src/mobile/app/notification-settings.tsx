@@ -8,7 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ScreenBackground } from "../src/components/ScreenBackground";
 import { colors, spacing, typography } from "../src/theme/tokens";
 
-const PREFS_KEY = "identifyhub:notification-prefs";
+const PREFS_KEY = "identify-studio-engine:notification-prefs";
 
 interface NotificationPrefs {
   assessmentResults: boolean;
