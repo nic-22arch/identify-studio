@@ -8,9 +8,9 @@ interface PathwayMarkProps {
 
 const PETAL_COLORS = [
   pathwayColors.smet,
-  pathwayColors.music_creative_arts,
-  pathwayColors.movement,
-  pathwayColors.academic_excellence,
+  pathwayColors.music_and_movement,
+  pathwayColors.academia,
+  pathwayColors.creative_art,
 ];
 
 /**

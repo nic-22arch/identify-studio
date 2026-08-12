@@ -1,10 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { getMyLatestResult } from "../../src/api/assessments";
 import {
   getMyProgram,
+  PROGRAM_ACCENT,
   PROGRAM_ICON,
   PROGRAM_STATUS_COLOR,
   PROGRAM_TYPE_LABEL,
@@ -13,20 +16,27 @@ import {
 } from "../../src/api/program";
 import { Card } from "../../src/components/Card";
 import { EmptyState } from "../../src/components/EmptyState";
+import { PathwayDonutChart } from "../../src/components/PathwayDonutChart";
+import { PathwayScoreCard } from "../../src/components/PathwayScoreCard";
+import { ProgressBar } from "../../src/components/ProgressBar";
 import { SectionHeader } from "../../src/components/SectionHeader";
 import { EmptyProgress } from "../../src/components/illustrations/EmptyProgress";
-import { colors, spacing } from "../../src/theme/tokens";
+import { useCountUp } from "../../src/hooks/useCountUp";
+import { colors, radii, shadows, spacing, typography } from "../../src/theme/tokens";
+import type { AssessmentResult } from "../../src/types/pathway";
 
 export default function Progress() {
   const [loading, setLoading] = useState(true);
+  const [result, setResult] = useState<AssessmentResult | null>(null);
   const [program, setProgram] = useState<ProgramItem[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const data = await getMyProgram();
+      const [resultData, programData] = await Promise.all([getMyLatestResult(), getMyProgram()]);
       if (cancelled) return;
-      setProgram(data);
+      setResult(resultData);
+      setProgram(programData);
       setLoading(false);
     })();
     return () => {
@@ -34,10 +44,20 @@ export default function Progress() {
     };
   }, []);
 
-  // Pathway-score trend view plugs in here once historical assessment
-  // results exist (src/api/assessments.ts only exposes a single latest
-  // result today, not a time series) — navy line, single gold dot on the
-  // latest point, dotted navy-10%-opacity gridlines, no area fill.
+  const hasData = Boolean(result) || program.length > 0;
+
+  const sortedScores = result ? [...result.scores].sort((a, b) => b.percentage - a.percentage) : [];
+  const bestScore = sortedScores[0];
+  const growthScore = sortedScores[sortedScores.length - 1];
+  const overallScore = result
+    ? result.scores.reduce((sum, s) => sum + s.percentage, 0) / result.scores.length
+    : 0;
+  const overallAnimated = useCountUp(overallScore);
+
+  const completed = program.filter((item) => (item.status ?? "upcoming") === "completed").length;
+  const missed = program.filter((item) => item.status === "missed").length;
+  const concluded = completed + missed;
+  const completionRate = concluded > 0 ? (completed / concluded) * 100 : 0;
 
   return (
     <SafeAreaView style={styles.fill}>
@@ -46,23 +66,136 @@ export default function Progress() {
 
         {loading ? (
           <ActivityIndicator color={colors.navy} style={styles.loader} />
-        ) : program.length === 0 ? (
+        ) : !hasData ? (
           <Card style={styles.emptyCard}>
             <EmptyState
               illustration={<EmptyProgress size={96} />}
-              title="No sessions yet"
-              body="Once you're enrolled in a program, your session history and progress will show up here."
+              title="No progress yet"
+              body="Once you're enrolled in a program, your performance metrics and session history will show up here."
             />
           </Card>
         ) : (
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.timeline}>
-            {program.map((item, i) => (
-              <TimelineRow key={item.id} item={item} isLast={i === program.length - 1} />
-            ))}
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+            {result ? (
+              <>
+                <Animated.View entering={FadeInDown.duration(400).springify().damping(18)}>
+                  <Card variant="dark" style={[styles.overallCard, shadows.hero]}>
+                    <View style={styles.overallEyebrowRow}>
+                      <Ionicons name="sparkles" size={13} color={colors.mint} />
+                      <Text style={styles.overallEyebrow}>Overall Score</Text>
+                    </View>
+                    <Text style={styles.overallValue}>{Math.round(overallAnimated)}%</Text>
+                    <ProgressBar percentage={overallAnimated} color={colors.mint} />
+                    <Text style={styles.overallHint}>Average across all four pathways</Text>
+                  </Card>
+                </Animated.View>
+
+                <Animated.View
+                  entering={FadeInDown.delay(80).duration(400).springify().damping(18)}
+                  style={styles.pairRow}
+                >
+                  {bestScore ? (
+                    <PathwayScoreCard
+                      eyebrow="Best Pathway"
+                      pathway={bestScore.pathway}
+                      percentage={bestScore.percentage}
+                      accent="best"
+                    />
+                  ) : null}
+                  {growthScore ? (
+                    <PathwayScoreCard
+                      eyebrow="Growth Opportunity"
+                      pathway={growthScore.pathway}
+                      percentage={growthScore.percentage}
+                      accent="growth"
+                    />
+                  ) : null}
+                </Animated.View>
+
+                <Animated.View entering={FadeInDown.delay(160).duration(400).springify().damping(18)}>
+                  <Card variant="dark" style={styles.sectionCard}>
+                    <Text style={styles.sectionTitleDark}>Pathway Breakdown</Text>
+                    <PathwayDonutChart scores={result.scores} />
+                  </Card>
+                </Animated.View>
+              </>
+            ) : null}
+
+            {program.length > 0 ? (
+              <>
+                <Animated.View entering={FadeInDown.delay(220).duration(400).springify().damping(18)}>
+                  <SectionHeader title="Session Metrics" />
+                </Animated.View>
+                <Animated.View
+                  entering={FadeInDown.delay(240).duration(400).springify().damping(18)}
+                  style={styles.metricsRow}
+                >
+                  <MetricTile
+                    icon="checkmark-circle"
+                    color={colors.mint}
+                    tint={colors.mintSoft}
+                    label="Completed"
+                    value={String(completed)}
+                  />
+                  <MetricTile
+                    icon="close-circle"
+                    color={colors.coral}
+                    tint={colors.coralSoft}
+                    label="Missed"
+                    value={String(missed)}
+                  />
+                  <MetricTile
+                    icon="trending-up"
+                    color={colors.gold}
+                    tint={colors.goldSoft}
+                    label="Completion"
+                    value={`${Math.round(completionRate)}%`}
+                  />
+                </Animated.View>
+
+                <Animated.View entering={FadeInDown.delay(280).duration(400).springify().damping(18)}>
+                  <SectionHeader title="Session History" />
+                </Animated.View>
+                <View style={styles.timeline}>
+                  {program.map((item, i) => (
+                    <Animated.View
+                      key={item.id}
+                      entering={FadeInDown.delay(300 + i * 40).duration(350).springify().damping(18)}
+                    >
+                      <TimelineRow item={item} isLast={i === program.length - 1} />
+                    </Animated.View>
+                  ))}
+                </View>
+              </>
+            ) : null}
           </ScrollView>
         )}
       </View>
     </SafeAreaView>
+  );
+}
+
+function MetricTile({
+  icon,
+  color,
+  tint,
+  label,
+  value,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  color: string;
+  tint: string;
+  label: string;
+  value: string;
+}) {
+  return (
+    <Card style={[styles.metricTile, { backgroundColor: tint, borderColor: "transparent" }]}>
+      <View style={[styles.metricIcon, { backgroundColor: colors.surface }]}>
+        <Ionicons name={icon} size={16} color={color} />
+      </View>
+      <Text style={styles.metricValue}>{value}</Text>
+      <Text style={styles.metricLabel}>{label}</Text>
+    </Card>
   );
 }
 
@@ -78,6 +211,7 @@ function TimelineRow({ item, isLast }: { item: ProgramItem; isLast: boolean }) {
       <View style={styles.rowContent}>
         <Text style={styles.rowTitle}>{item.title}</Text>
         <View style={styles.rowMetaRow}>
+          <View style={[styles.rowTypeDot, { backgroundColor: PROGRAM_ACCENT[item.type] }]} />
           <Ionicons name={PROGRAM_ICON[item.type]} size={13} color={colors.textMuted} />
           <Text style={styles.rowMeta}>
             {PROGRAM_TYPE_LABEL[item.type]} · {item.nextDate}
@@ -121,8 +255,74 @@ const styles = StyleSheet.create({
   emptyCard: {
     paddingVertical: 32,
   },
-  timeline: {
+  scroll: {
+    gap: spacing.lg,
     paddingBottom: 140,
+  },
+  overallCard: {
+    gap: 6,
+  },
+  overallEyebrowRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  overallEyebrow: {
+    color: "rgba(255,255,255,0.6)",
+    fontSize: 12,
+    fontWeight: "600",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  overallValue: {
+    ...typography.display,
+    color: colors.textInverse,
+  },
+  overallHint: {
+    color: "rgba(255,255,255,0.6)",
+    fontSize: 12,
+    marginTop: 4,
+  },
+  pairRow: {
+    flexDirection: "row",
+    gap: spacing.md,
+  },
+  sectionCard: {},
+  sectionTitleDark: {
+    color: colors.textInverse,
+    fontSize: 16,
+    fontWeight: "700",
+    marginBottom: spacing.md,
+  },
+  metricsRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  metricTile: {
+    flex: 1,
+    padding: spacing.md,
+    alignItems: "flex-start",
+    gap: 6,
+    borderWidth: 1,
+  },
+  metricIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: radii.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  metricValue: {
+    color: colors.textPrimary,
+    fontSize: 18,
+    fontWeight: "800",
+  },
+  metricLabel: {
+    color: colors.textSecondary,
+    fontSize: 12,
+  },
+  timeline: {
+    gap: 0,
   },
   row: {
     flexDirection: "row",
@@ -158,6 +358,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
+  },
+  rowTypeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   rowMeta: {
     color: colors.textSecondary,

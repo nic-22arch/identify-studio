@@ -10,7 +10,7 @@ import { useAuth } from "../src/hooks/useAuth";
 import { colors, spacing, typography } from "../src/theme/tokens";
 import type { NotificationPreferences } from "../src/types/user";
 
-const PREFS_KEY = "identifyhub:notification-prefs";
+const PREFS_KEY = "identify-studio-engine:notification-prefs";
 
 const DEFAULT_PREFS: NotificationPreferences = {
   assessment_results: true,

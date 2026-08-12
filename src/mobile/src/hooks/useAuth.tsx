@@ -13,9 +13,9 @@ import * as authApi from "../api/auth";
 import * as usersApi from "../api/users";
 import type { AuthUser } from "../types/user";
 
-const TOKEN_KEY = "identifyhub:auth-token";
-const USER_KEY = "identifyhub:auth-user";
-const ONBOARDED_KEY = "identifyhub:has-onboarded";
+const TOKEN_KEY = "identify-studio-engine:auth-token";
+const USER_KEY = "identify-studio-engine:auth-user";
+const ONBOARDED_KEY = "identify-studio-engine:has-onboarded";
 
 interface AuthContextValue {
   isLoading: boolean;

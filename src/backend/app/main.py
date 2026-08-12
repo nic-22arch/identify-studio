@@ -19,9 +19,9 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="IDENTIFYHub API",
+    title="Identify Studio Engine API",
     version="0.1.0",
-    description="Backend API for the IDENTIFYHub academic diagnostic system",
+    description="Backend API for the Identify Studio Engine academic diagnostic system",
     lifespan=lifespan,
 )
 

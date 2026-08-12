@@ -341,7 +341,20 @@ class Seeder:
 
     def question(self, text: str = "Question", **pathway_weights: float) -> dict:
         return self.db.insert(
-            "questions", {"text": text, "pathway_weights": pathway_weights}
+            "questions",
+            {"text": text, "question_type": "likert", "pathway_weights": pathway_weights},
+        )[0]
+
+    def mc_question(self, text: str = "Question", **option_pathway: str) -> dict:
+        """Builds a multiple-choice question with one option per `option_id=pathway` kwarg,
+        e.g. `mc_question("Pick one", opt_a="smet", opt_b="creative_art")`."""
+        options = [
+            {"id": option_id, "label": option_id, "pathway_weights": {pathway: 1.0}}
+            for option_id, pathway in option_pathway.items()
+        ]
+        return self.db.insert(
+            "questions",
+            {"text": text, "question_type": "multiple_choice", "pathway_weights": {}, "options": options},
         )[0]
 
     def program_module(
@@ -362,13 +375,20 @@ class Seeder:
             "assessment_attempts", {"student_id": student_id, "status": status, **extra}
         )[0]
 
-    def answer(self, attempt_id: str, question_id: str, response_value: float) -> dict:
+    def answer(
+        self,
+        attempt_id: str,
+        question_id: str,
+        response_value: float | None = None,
+        selected_option_id: str | None = None,
+    ) -> dict:
         return self.db.insert(
             "assessment_answers",
             {
                 "attempt_id": attempt_id,
                 "question_id": question_id,
                 "response_value": response_value,
+                "selected_option_id": selected_option_id,
             },
         )[0]
 

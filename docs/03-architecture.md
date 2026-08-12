@@ -2,7 +2,9 @@
 
 ## 1. Architecture summary
 
-IDENTIFYHub is a client-server system. The React (web) and React Native + Expo (mobile) clients call a single FastAPI backend over HTTPS. The backend has no database of its own — it delegates identity (registration/login/logout) and persistence to Supabase (managed PostgreSQL + Supabase Auth). Two Supabase client instances are used from the backend, scoped to different privilege levels:
+> **Naming update (2026-08-10):** The project was originally named "IdentifyHub." The client later suggested "Identify Studio Hub" as an alternative; the team settled on **Identify Studio Engine** as the final product name going forward. Historical documents (sprint reviews, individual evidence, the original client brief) may still reference "IdentifyHub" and reflect the project's state at time of writing.
+
+Identify Studio Engine is a client-server system. The React (web) and React Native + Expo (mobile) clients call a single FastAPI backend over HTTPS. The backend has no database of its own — it delegates identity (registration/login/logout) and persistence to Supabase (managed PostgreSQL + Supabase Auth). Two Supabase client instances are used from the backend, scoped to different privilege levels:
 
 - an **anon-key client**, used for user-facing auth actions (register, login) that should run under Supabase's normal row-level-security rules
 - a **service-role client**, used only for privileged operations the anon key cannot perform (currently: scoping a logout to one caller's session via the GoTrue admin API)
@@ -44,9 +46,9 @@ flowchart LR
 
 | Table | Key columns | Notes |
 |-------|------------|-------|
-| `questions` | `id`, `text`, `pathway_weights (jsonb)` | Maps a question to a weight per pathway (SMET / Music and Movement / Academia / Creative Art — see ADR-005) |
+| `questions` | `id`, `text`, `question_type` (`likert`/`multiple_choice`), `pathway_weights (jsonb)`, `options (jsonb)` | Likert questions carry a weight per pathway directly; multiple-choice questions carry `pathway_weights` per option instead (each option maps to one pathway) — pathways per ADR-005: SMET / Music and Movement / Academia / Creative Art |
 | `assessment_attempts` | `id`, `student_id (FK → auth.users)`, `status`, `started_at`, `completed_at` | One row per assessment attempt |
-| `assessment_answers` | `attempt_id (FK)`, `question_id (FK)`, `response_value` | One row per answered question |
+| `assessment_answers` | `attempt_id (FK)`, `question_id (FK)`, `response_value`, `selected_option_id` | One row per answered question — `response_value` for likert, `selected_option_id` for multiple_choice |
 | `assessment_results` | `attempt_id (FK)`, per-pathway percentage scores, `primary_pathway`, `secondary_strengths`, `computed_at` | Written once by the scoring service on submit |
 
 `Pathway` itself is a fixed 4-value enum in code (`app/models/assessment.py`), not a database table, since the four pathways are a stable part of the IDENTIFY Studio methodology.
@@ -144,7 +146,7 @@ Request/response shapes are defined as Pydantic models under `app/models/` and e
 - Status: Accepted
 - Context: The team needs registration/login/logout without building and maintaining custom credential storage, password hashing, or JWT signing.
 - Decision: All authentication goes through Supabase Auth via `supabase-py`; the backend never stores passwords or issues its own tokens.
-- Consequences: Backend correctness depends on a real Supabase project existing (still pending — see Section 2). Role-based access control (NFR-001) must be layered on top via `user_metadata`/a future `role` claim, since Supabase Auth alone doesn't model IDENTIFYHub's four roles.
+- Consequences: Backend correctness depends on a real Supabase project existing (still pending — see Section 2). Role-based access control (NFR-001) must be layered on top via `user_metadata`/a future `role` claim, since Supabase Auth alone doesn't model Identify Studio Engine's four roles.
 
 ### ADR-003: Separate anon vs. service-role Supabase clients
 

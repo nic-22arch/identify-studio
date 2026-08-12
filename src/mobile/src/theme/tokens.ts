@@ -1,5 +1,5 @@
 /**
- * Brand tokens for the IDENTIFYHub mobile app.
+ * Brand tokens for the Identify Studio Engine mobile app.
  * Flat, light-first palette (no gradients) matching the approved product
  * mockups: white surfaces, solid navy for primary actions and stat cards,
  * gold for links, mint for success/secondary accents.
@@ -16,7 +16,10 @@ export const colors = {
   gold: "#bf9002",
   mint: "#34d399",
   mintSoft: "#d9f7e8",
+  goldSoft: "#faf1dc",
   coral: "#e2574c",
+  coralSoft: "#fbe4e2",
+  navySoft: "#e6e9f7",
 
   textPrimary: "#0f1222",
   textSecondary: "#64748b",
@@ -49,9 +52,9 @@ export const spacing = {
 
 export const pathwayColors = {
   smet: "#3d7fff",
-  music_creative_arts: "#ec4899",
-  movement: "#34d399",
-  academic_excellence: "#d9a441",
+  music_and_movement: "#34d399",
+  academia: "#d9a441",
+  creative_art: "#ec4899",
 } as const;
 
 export const shadows = {

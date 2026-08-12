@@ -79,7 +79,7 @@ export default function LinkedGuardian() {
             <View style={styles.emptyCard}>
               <Ionicons name="people-outline" size={28} color={colors.textMuted} />
               <Text style={styles.emptyText}>
-                No parent/guardian on file. This is set during sign-up and can't be added here yet.
+                No parent/guardian on file. This is set during sign-up and can&apos;t be added here yet.
               </Text>
             </View>
           ) : (

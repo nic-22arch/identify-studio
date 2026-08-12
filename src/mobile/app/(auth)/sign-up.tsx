@@ -79,7 +79,7 @@ export default function SignUp() {
     }
     const age = calculateAge(dob);
     if (age < MIN_AGE || age > MAX_AGE) {
-      setError(`IDENTIFYHub is built for students aged ${MIN_AGE} to ${MAX_AGE}.`);
+      setError(`Identify Studio Engine is built for students aged ${MIN_AGE} to ${MAX_AGE}.`);
       return;
     }
     if (!parentConsent) {
@@ -106,7 +106,7 @@ export default function SignUp() {
         parentConsent,
       });
 
-      router.replace("/home");
+      router.replace("/assessment");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
     } finally {
@@ -213,7 +213,7 @@ export default function SignUp() {
               <Checkbox
                 checked={parentConsent}
                 onToggle={() => setParentConsent((v) => !v)}
-                label="I confirm a parent/guardian has agreed to my use of IDENTIFYHub"
+                label="I confirm a parent/guardian has agreed to my use of Identify Studio Engine"
               />
             </View>
 

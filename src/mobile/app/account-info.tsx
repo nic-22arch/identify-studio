@@ -15,16 +15,15 @@ import { colors, spacing, typography } from "../src/theme/tokens";
 export default function AccountInfo() {
   const { user, updateUser } = useAuth();
 
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
+  const [{ firstName, lastName }, setNameFields] = useState({ firstName: "", lastName: "" });
   const [phone, setPhone] = useState("");
   const [saving, setSaving] = useState(false);
   const [showSaved, setShowSaved] = useState(false);
 
   useEffect(() => {
     const [first, ...rest] = (user?.full_name ?? "").trim().split(" ");
-    setFirstName(first ?? "");
-    setLastName(rest.join(" "));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncing async-loaded user into locally editable form state
+    setNameFields({ firstName: first ?? "", lastName: rest.join(" ") });
 
     if (user?.id) {
       getRegistrationExtras(user.id).then((extras) => setPhone(extras?.phone ?? ""));
@@ -66,7 +65,7 @@ export default function AccountInfo() {
               placeholder="First name"
               icon="person-outline"
               value={firstName}
-              onChangeText={setFirstName}
+              onChangeText={(text) => setNameFields((f) => ({ ...f, firstName: text }))}
               autoCapitalize="words"
               style={styles.half}
             />
@@ -74,7 +73,7 @@ export default function AccountInfo() {
               placeholder="Last name"
               icon="person-outline"
               value={lastName}
-              onChangeText={setLastName}
+              onChangeText={(text) => setNameFields((f) => ({ ...f, lastName: text }))}
               autoCapitalize="words"
               style={styles.half}
             />
@@ -84,7 +83,7 @@ export default function AccountInfo() {
             <Ionicons name="mail-outline" size={19} color={colors.textMuted} />
             <Text style={styles.emailText}>{user?.email ?? ""}</Text>
           </View>
-          <Text style={styles.emailNote}>Email can't be changed here.</Text>
+          <Text style={styles.emailNote}>Email can&apos;t be changed here.</Text>
 
           <TextField
             placeholder="Phone number (optional)"
