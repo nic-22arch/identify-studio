@@ -6,24 +6,20 @@ import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ScreenBackground } from "../src/components/ScreenBackground";
+import { useAuth } from "../src/hooks/useAuth";
 import { colors, spacing, typography } from "../src/theme/tokens";
+import type { NotificationPreferences } from "../src/types/user";
 
 const PREFS_KEY = "identifyhub:notification-prefs";
 
-interface NotificationPrefs {
-  assessmentResults: boolean;
-  sessionReminders: boolean;
-  programUpdates: boolean;
-}
-
-const DEFAULT_PREFS: NotificationPrefs = {
-  assessmentResults: true,
-  sessionReminders: true,
-  programUpdates: false,
+const DEFAULT_PREFS: NotificationPreferences = {
+  assessment_results: true,
+  session_reminders: true,
+  program_updates: false,
 };
 
 interface ToggleRow {
-  key: keyof NotificationPrefs;
+  key: keyof NotificationPreferences;
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   description: string;
@@ -31,19 +27,19 @@ interface ToggleRow {
 
 const ROWS: ToggleRow[] = [
   {
-    key: "assessmentResults",
+    key: "assessment_results",
     icon: "trophy-outline",
     label: "Assessment Results",
     description: "When your pathway results are ready",
   },
   {
-    key: "sessionReminders",
+    key: "session_reminders",
     icon: "calendar-outline",
     label: "Session Reminders",
     description: "Upcoming coaching and class reminders",
   },
   {
-    key: "programUpdates",
+    key: "program_updates",
     icon: "megaphone-outline",
     label: "Program Updates",
     description: "New lessons and program changes",
@@ -51,20 +47,27 @@ const ROWS: ToggleRow[] = [
 ];
 
 export default function NotificationSettings() {
-  const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_PREFS);
+  const { user, updateUser } = useAuth();
+  const [prefs, setPrefs] = useState<NotificationPreferences>(DEFAULT_PREFS);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
+    if (user?.notification_preferences) {
+      setPrefs({ ...DEFAULT_PREFS, ...user.notification_preferences });
+      setLoaded(true);
+      return;
+    }
     AsyncStorage.getItem(PREFS_KEY).then((raw) => {
-      if (raw) setPrefs({ ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<NotificationPrefs>) });
+      if (raw) setPrefs({ ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<NotificationPreferences>) });
       setLoaded(true);
     });
-  }, []);
+  }, [user?.notification_preferences]);
 
-  const toggle = (key: keyof NotificationPrefs) => {
+  const toggle = (key: keyof NotificationPreferences) => {
     setPrefs((prev) => {
       const next = { ...prev, [key]: !prev[key] };
       AsyncStorage.setItem(PREFS_KEY, JSON.stringify(next)).catch(() => undefined);
+      updateUser({ notification_preferences: next }).catch(() => undefined);
       return next;
     });
   };

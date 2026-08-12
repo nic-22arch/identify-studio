@@ -90,7 +90,7 @@ export default function Home() {
         </Animated.View>
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <Avatar initial={initial} />
+            <Avatar initial={initial} uri={user?.avatar_url} />
             <View>
               <Text style={styles.greeting}>Hi, {firstName}</Text>
               <Text style={styles.greetingSub}>Welcome back</Text>

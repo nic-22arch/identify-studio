@@ -93,9 +93,11 @@ export default function SignUp() {
         email: email.trim(),
         password,
         fullName: `${firstName.trim()} ${lastName.trim()}`.trim(),
+        parentEmail: parentEmail.trim(),
+        parentalConsent: parentConsent,
       });
 
-      // TODO: backend doesn't persist DOB/consent yet. Swap to RegisterRequest
+      // TODO: backend doesn't persist DOB/phone yet. Swap to RegisterRequest
       // fields (src/backend/app/models/auth.py) once the model supports them.
       await saveRegistrationExtras(user.id, {
         dateOfBirth: dob.toISOString().slice(0, 10),

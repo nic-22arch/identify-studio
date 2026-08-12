@@ -12,6 +12,7 @@ import { ScreenBackground } from "../../src/components/ScreenBackground";
 import { TextField } from "../../src/components/TextField";
 import { useAuth } from "../../src/hooks/useAuth";
 import { ApiError } from "../../src/api/client";
+import { forgotPassword } from "../../src/api/auth";
 import { colors, typography } from "../../src/theme/tokens";
 
 export default function SignIn() {
@@ -21,7 +22,8 @@ export default function SignIn() {
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [showForgotPasswordSent, setShowForgotPasswordSent] = useState(false);
 
   const handleLogin = async () => {
     setError(null);
@@ -33,6 +35,24 @@ export default function SignIn() {
       setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setError('Enter your email above first, then tap "Forgot your password?".');
+      return;
+    }
+    setError(null);
+    setForgotLoading(true);
+    try {
+      await forgotPassword(trimmedEmail);
+      setShowForgotPasswordSent(true);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+    } finally {
+      setForgotLoading(false);
     }
   };
 
@@ -72,8 +92,8 @@ export default function SignIn() {
 
           <View style={styles.optionsRow}>
             <Checkbox checked={rememberMe} onToggle={() => setRememberMe((v) => !v)} label="Remember me" />
-            <Pressable onPress={() => setShowForgotPassword(true)}>
-              <Text style={styles.link}>Forgot your password?</Text>
+            <Pressable onPress={handleForgotPassword} disabled={forgotLoading} style={styles.forgotLink}>
+              <Text style={styles.link}>{forgotLoading ? "Sending…" : "Forgot your password?"}</Text>
             </Pressable>
           </View>
 
@@ -96,13 +116,13 @@ export default function SignIn() {
         </View>
 
         <AppModal
-          visible={showForgotPassword}
-          onClose={() => setShowForgotPassword(false)}
-          icon="lock-closed-outline"
-          title="Coming soon"
-          body="Password reset isn't part of this build yet."
+          visible={showForgotPasswordSent}
+          onClose={() => setShowForgotPasswordSent(false)}
+          icon="mail-outline"
+          title="Check your email"
+          body={`If an account exists for ${email.trim()}, we've sent a link to reset your password.`}
           primaryLabel="Got it"
-          onPrimary={() => setShowForgotPassword(false)}
+          onPrimary={() => setShowForgotPasswordSent(false)}
           secondaryLabel="Close"
         />
       </SafeAreaView>
@@ -149,15 +169,21 @@ const styles = StyleSheet.create({
   optionsRow: {
     width: "100%",
     flexDirection: "row",
-    justifyContent: "space-between",
+    flexWrap: "wrap",
+    justifyContent: "flex-start",
     alignItems: "center",
+    rowGap: 8,
     marginTop: 6,
     marginBottom: 4,
+  },
+  forgotLink: {
+    marginLeft: "auto",
   },
   link: {
     color: colors.gold,
     fontSize: 13,
     fontWeight: "700",
+    flexShrink: 1,
   },
   error: {
     color: colors.coral,

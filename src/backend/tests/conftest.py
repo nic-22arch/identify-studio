@@ -212,8 +212,24 @@ class FakeAdmin:
             raise Exception("User not found")
         if "user_metadata" in attributes:
             record["user_metadata"] = dict(attributes["user_metadata"])
+        if "password" in attributes:
+            record["password"] = attributes["password"]
         if "ban_duration" in attributes:
             record["ban_duration"] = attributes["ban_duration"]
+        return SimpleNamespace(user=_as_user(record))
+
+    def delete_user(self, user_id: str, should_soft_delete: bool = False) -> None:
+        record = self._auth.users_by_id.pop(user_id, None)
+        if record is None:
+            raise Exception("User not found")
+        self._auth.users_by_email.pop(record["email"], None)
+        self._auth.users_by_token.pop(record["token"], None)
+
+    def invite_user_by_email(self, email: str, options: dict | None = None) -> SimpleNamespace:
+        self._auth.invited_emails.append(email)
+        record = self._auth.users_by_email.get(email)
+        if record is None:
+            record = self._auth.add_user(email=email, password="invited", metadata={})
         return SimpleNamespace(user=_as_user(record))
 
 
@@ -229,6 +245,7 @@ class FakeAuth:
         self.users_by_email: dict[str, dict] = {}
         self.users_by_token: dict[str, dict] = {}
         self.signed_out_tokens: list[str] = []
+        self.invited_emails: list[str] = []
         self.admin = FakeAdmin(self)
 
     def add_user(self, email: str, password: str, metadata: dict) -> dict:
@@ -277,9 +294,39 @@ class FakeAuth:
         return SimpleNamespace(user=_as_user(record))
 
 
+class FakeBucketProxy:
+    """Stand-in for a single-bucket handle (``client.storage.from_(id)``)."""
+
+    def __init__(self, storage: "FakeStorage", bucket_id: str) -> None:
+        self._storage = storage
+        self._bucket_id = bucket_id
+
+    def upload(self, path: str, file: bytes, file_options: dict | None = None) -> None:
+        self._storage.uploads[f"{self._bucket_id}/{path}"] = file
+
+    def get_public_url(self, path: str) -> str:
+        return f"https://dummy.supabase.co/storage/v1/object/public/{self._bucket_id}/{path}"
+
+
+class FakeStorage:
+    """Stand-in for ``client.storage`` (Supabase Storage buckets)."""
+
+    def __init__(self) -> None:
+        self.uploads: dict[str, bytes] = {}
+        self.buckets: list[str] = []
+
+    def create_bucket(self, bucket_id: str, name: str | None = None, options: dict | None = None) -> dict:
+        self.buckets.append(bucket_id)
+        return {"name": bucket_id}
+
+    def from_(self, bucket_id: str) -> FakeBucketProxy:
+        return FakeBucketProxy(self, bucket_id)
+
+
 class FakeSupabaseClient:
     def __init__(self, db: FakeDatabase) -> None:
         self.auth = FakeAuth()
+        self.storage = FakeStorage()
         self.db = db
 
     def table(self, name: str) -> FakeQuery:

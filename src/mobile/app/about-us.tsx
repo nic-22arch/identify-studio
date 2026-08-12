@@ -22,6 +22,9 @@ export default function AboutUs() {
   const [comingSoonFeature, setComingSoonFeature] = useState<string | null>(null);
   const version = Constants.expoConfig?.version ?? "1.0.0";
 
+  // Drafts live at docs/legal/PRIVACY_POLICY.md and docs/legal/TERMS_OF_SERVICE.md. These
+  // rows stay on the "coming soon" modal until those are reviewed and published as a PDF —
+  // swap onPress to open that URL once it exists.
   const rows: LinkRow[] = [
     {
       icon: "document-text-outline",
