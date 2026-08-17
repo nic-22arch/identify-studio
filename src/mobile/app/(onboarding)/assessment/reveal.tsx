@@ -91,9 +91,14 @@ export default function AssessmentReveal() {
           ) : null}
 
           <PrimaryButton
-            label="Go to my dashboard"
+            label="See your skills"
             variant="gold"
-            onPress={() => router.replace("/home")}
+            onPress={() =>
+              router.push({
+                pathname: "/assessment/skills",
+                params: { pathway: result.primary_pathway },
+              })
+            }
             style={styles.cta}
           />
         </View>

@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
   subtitle: {
     color: colors.textSecondary,
     fontSize: 14,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.xl,
   },
   row: {
     flexDirection: "row",

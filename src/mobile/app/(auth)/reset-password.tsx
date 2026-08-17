@@ -12,7 +12,7 @@ import { EmptyState } from "../../src/components/EmptyState";
 import { PrimaryButton } from "../../src/components/PrimaryButton";
 import { ScreenBackground } from "../../src/components/ScreenBackground";
 import { TextField } from "../../src/components/TextField";
-import { colors, typography } from "../../src/theme/tokens";
+import { colors, spacing, typography } from "../../src/theme/tokens";
 
 interface RecoveryTokens {
   accessToken: string;
@@ -160,14 +160,14 @@ const styles = StyleSheet.create({
   title: {
     ...typography.h1,
     color: colors.textPrimary,
-    fontSize: 26,
-    marginBottom: 6,
+    fontSize: 30,
+    marginBottom: spacing.lg,
     textAlign: "center",
   },
   subtitle: {
     color: colors.textSecondary,
     fontSize: 14,
-    marginBottom: 20,
+    marginBottom: spacing.lg,
     textAlign: "center",
   },
   error: {
@@ -178,11 +178,11 @@ const styles = StyleSheet.create({
   },
   cta: {
     width: "100%",
-    marginTop: 20,
+    marginTop: spacing.lg,
   },
   backRow: {
     alignSelf: "center",
-    marginTop: 20,
+    marginTop: spacing.lg,
   },
   link: {
     color: colors.gold,

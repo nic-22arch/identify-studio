@@ -13,7 +13,7 @@ import { TextField } from "../../src/components/TextField";
 import { useAuth } from "../../src/hooks/useAuth";
 import { ApiError } from "../../src/api/client";
 import { forgotPassword } from "../../src/api/auth";
-import { colors, typography } from "../../src/theme/tokens";
+import { colors, spacing, typography } from "../../src/theme/tokens";
 
 export default function SignIn() {
   const { login } = useAuth();
@@ -73,7 +73,6 @@ export default function SignIn() {
           </View>
 
           <Text style={styles.title}>Welcome back</Text>
-          <Text style={styles.subtitle}>Log in to continue your pathway journey</Text>
 
           <TextField
             placeholder="Email"
@@ -151,19 +150,13 @@ const styles = StyleSheet.create({
   },
   logoWrap: {
     alignSelf: "center",
-    marginBottom: 28,
+    marginBottom: 24,
   },
   title: {
     ...typography.h1,
     color: colors.textPrimary,
-    fontSize: 26,
-    marginBottom: 6,
-    textAlign: "center",
-  },
-  subtitle: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    marginBottom: 20,
+    fontSize: 30,
+    marginBottom: spacing.lg,
     textAlign: "center",
   },
   optionsRow: {
@@ -173,7 +166,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-start",
     alignItems: "center",
     rowGap: 8,
-    marginTop: 6,
+    marginTop: spacing.md,
     marginBottom: 4,
   },
   forgotLink: {
@@ -193,7 +186,7 @@ const styles = StyleSheet.create({
   },
   cta: {
     width: "100%",
-    marginTop: 20,
+    marginTop: spacing.xl,
   },
   signupRow: {
     flexDirection: "row",

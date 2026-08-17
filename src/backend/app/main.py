@@ -1,12 +1,21 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from postgrest.exceptions import APIError
 
 from app.api.v1.router import router
 from app.config import get_settings
 from app.dependencies import get_supabase_admin_client
 from app.services.user_service import AVATAR_BUCKET
+
+# Postgres RLS error code for "new row violates row-level security policy" /
+# "permission denied for table" — surfaces as an unhandled postgrest APIError
+# whenever a write is rejected by a policy the caller doesn't own (e.g. one
+# student trying to write another's assessment answers). Map it to 403 rather
+# than letting it bubble up as a 500.
+_RLS_DENIED_CODES = {"42501"}
 
 
 @asynccontextmanager
@@ -32,5 +41,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.exception_handler(APIError)
+async def postgrest_error_handler(_request: Request, exc: APIError) -> JSONResponse:
+    if exc.code in _RLS_DENIED_CODES:
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content={"detail": "You don't have permission to do that."},
+        )
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "Internal server error."},
+    )
+
 
 app.include_router(router)

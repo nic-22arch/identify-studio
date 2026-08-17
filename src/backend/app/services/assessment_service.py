@@ -154,7 +154,7 @@ def submit_answers(client: Client, attempt_id: str, answers: list[AnswerSubmissi
                 "selected_option_id": answer.selected_option_id,
             }
         )
-    client.table("assessment_answers").insert(rows).execute()
+    client.table("assessment_answers").upsert(rows, on_conflict="attempt_id,question_id").execute()
 
 
 def finalize_attempt(client: Client, attempt_id: str) -> AssessmentResult:

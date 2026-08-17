@@ -1,10 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, {
+  Easing,
   Extrapolation,
-  FadeInDown,
+  FadeInRight,
   interpolate,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -20,6 +21,7 @@ import {
   PROGRAM_STATUS_COLOR,
   PROGRAM_TYPE_LABEL,
   type ProgramItem,
+  type ProgramItemType,
 } from "../../src/api/program";
 import { AppModal } from "../../src/components/AppModal";
 import { Avatar } from "../../src/components/Avatar";
@@ -27,8 +29,10 @@ import { Card } from "../../src/components/Card";
 import { EmptyState } from "../../src/components/EmptyState";
 import { NotificationBell } from "../../src/components/NotificationBell";
 import { PathwayDonutChart } from "../../src/components/PathwayDonutChart";
-import { PathwayScoreCard } from "../../src/components/PathwayScoreCard";
+import { PathwayTile } from "../../src/components/PathwayTile";
+import { PrimaryButton } from "../../src/components/PrimaryButton";
 import { SectionHeader } from "../../src/components/SectionHeader";
+import { Skeleton } from "../../src/components/Skeleton";
 import { EmptyAssessment } from "../../src/components/illustrations/EmptyAssessment";
 import { PathwayEmblem } from "../../src/components/illustrations/PathwayEmblem";
 import { useAuth } from "../../src/hooks/useAuth";
@@ -38,6 +42,12 @@ import { PATHWAY_META, type AssessmentResult } from "../../src/types/pathway";
 
 const HEADER_CONTENT_HEIGHT = 64;
 const HEADER_BLUR_RANGE = 32;
+
+const NEXT_ACTION_LABEL: Record<ProgramItemType, string> = {
+  digital_lesson: "Start lesson",
+  live_coaching: "View details",
+  physical_class: "View details",
+};
 
 function timeOfDayGreeting(): string {
   const hour = new Date().getHours();
@@ -81,7 +91,7 @@ export default function Home() {
   const initial = firstName.charAt(0).toUpperCase() || "S";
 
   const secondaryPathway = result?.secondary_strengths[0];
-  const secondaryScore = result?.scores.find((s) => s.pathway === secondaryPathway);
+  const strengthScore = result?.scores.find((s) => s.pathway === secondaryPathway);
 
   const growthScore = result?.scores.reduce((lowest, score) =>
     score.percentage < lowest.percentage ? score : lowest,
@@ -89,6 +99,9 @@ export default function Home() {
 
   const primaryScore = result?.scores.find((s) => s.pathway === result.primary_pathway);
   const primaryAnimated = useCountUp(primaryScore?.percentage ?? 0);
+
+  const nextUp = program.find((item) => (item.status ?? "upcoming") === "upcoming");
+  const restOfProgram = program.filter((item) => item.id !== nextUp?.id);
 
   return (
     <SafeAreaView style={styles.fill} edges={["bottom", "left", "right"]}>
@@ -117,7 +130,7 @@ export default function Home() {
         scrollEventThrottle={16}
       >
         {loading ? (
-          <ActivityIndicator color={colors.navy} style={styles.loader} />
+          <HomeSkeleton />
         ) : !result ? (
           <Card style={styles.emptyCard}>
             <EmptyState
@@ -130,7 +143,7 @@ export default function Home() {
           </Card>
         ) : (
           <>
-            <Animated.View entering={FadeInDown.duration(400).springify().damping(18)}>
+            <Animated.View entering={FadeInRight.delay(60).duration(400).easing(Easing.out(Easing.cubic))}>
               <Card variant="dark" style={styles.primaryCard}>
                 <View style={styles.primaryEyebrowRow}>
                   <Ionicons name="trophy" size={13} color={colors.gold} />
@@ -141,64 +154,88 @@ export default function Home() {
                   <Text style={styles.primaryLabel}>{PATHWAY_META[result.primary_pathway].label}</Text>
                 </View>
                 <Text style={styles.primaryPercentage}>{Math.round(primaryAnimated)}%</Text>
-                <Text style={styles.primaryHint}>This is where you shine brightest — keep building on it.</Text>
               </Card>
             </Animated.View>
 
+            {nextUp ? (
+              <Animated.View entering={FadeInRight.delay(120).duration(400).easing(Easing.out(Easing.cubic))}>
+                <Card style={styles.nextCard}>
+                  <View style={styles.nextTopRow}>
+                    <View
+                      style={[styles.nextIcon, { backgroundColor: `${PROGRAM_ACCENT[nextUp.type]}1a` }]}
+                    >
+                      <Ionicons name={PROGRAM_ICON[nextUp.type]} size={20} color={PROGRAM_ACCENT[nextUp.type]} />
+                    </View>
+                    <View style={styles.nextInfo}>
+                      <Text style={styles.nextEyebrow}>Up next</Text>
+                      <Text style={styles.nextTitle} numberOfLines={2}>
+                        {nextUp.title}
+                      </Text>
+                      <Text style={styles.nextMeta}>
+                        {PROGRAM_TYPE_LABEL[nextUp.type]} · {nextUp.nextDate}
+                      </Text>
+                    </View>
+                  </View>
+                  <PrimaryButton
+                    label={NEXT_ACTION_LABEL[nextUp.type]}
+                    size="small"
+                    onPress={() => setShowComingSoon(true)}
+                    style={styles.nextCta}
+                  />
+                </Card>
+              </Animated.View>
+            ) : null}
+
             <Animated.View
-              entering={FadeInDown.delay(80).duration(400).springify().damping(18)}
-              style={styles.pairRow}
+              entering={FadeInRight.delay(180).duration(400).easing(Easing.out(Easing.cubic))}
+              style={styles.tileGrid}
             >
-              {secondaryScore ? (
-                <PathwayScoreCard
-                  eyebrow="Secondary Strength"
-                  pathway={secondaryScore.pathway}
-                  percentage={secondaryScore.percentage}
-                />
+              {strengthScore ? (
+                <PathwayTile label="Strength" pathway={strengthScore.pathway} percentage={strengthScore.percentage} />
               ) : null}
               {growthScore ? (
-                <PathwayScoreCard
-                  eyebrow="Growth Opportunity"
-                  pathway={growthScore.pathway}
-                  percentage={growthScore.percentage}
-                  accent="growth"
-                />
+                <PathwayTile label="Weakness" pathway={growthScore.pathway} percentage={growthScore.percentage} />
               ) : null}
             </Animated.View>
 
-            <Animated.View entering={FadeInDown.delay(160).duration(400).springify().damping(18)}>
+            <Animated.View entering={FadeInRight.delay(220).duration(400).easing(Easing.out(Easing.cubic))}>
               <Card variant="dark" style={styles.sectionCard}>
                 <Text style={styles.sectionTitleDark}>Pathway Breakdown</Text>
                 <PathwayDonutChart scores={result.scores} />
               </Card>
             </Animated.View>
 
-            <Animated.View entering={FadeInDown.delay(220).duration(400).springify().damping(18)}>
-              <SectionHeader title="Your Program" />
-            </Animated.View>
-            {program.map((item, i) => {
-              const statusColor = PROGRAM_STATUS_COLOR[item.status ?? "upcoming"];
-              return (
-                <Animated.View
-                  key={item.id}
-                  entering={FadeInDown.delay(240 + i * 40).duration(350).springify().damping(18)}
-                >
-                  <Card
-                    style={[styles.programCard, { borderLeftWidth: 3, borderLeftColor: PROGRAM_ACCENT[item.type] }]}
-                  >
-                    <View style={[styles.programIcon, { backgroundColor: `${statusColor}1a` }]}>
-                      <Ionicons name={PROGRAM_ICON[item.type]} size={20} color={statusColor} />
-                    </View>
-                    <View style={styles.programInfo}>
-                      <Text style={styles.programTitle}>{item.title}</Text>
-                      <Text style={styles.programMeta}>
-                        {PROGRAM_TYPE_LABEL[item.type]} · {item.nextDate}
-                      </Text>
-                    </View>
-                  </Card>
+            {restOfProgram.length > 0 ? (
+              <>
+                <Animated.View entering={FadeInRight.delay(260).duration(400).easing(Easing.out(Easing.cubic))}>
+                  <SectionHeader title="Your Program" />
                 </Animated.View>
-              );
-            })}
+                <Animated.View
+                  entering={FadeInRight.delay(300).duration(400).easing(Easing.out(Easing.cubic))}
+                  style={styles.programList}
+                >
+                  {restOfProgram.map((item, i) => {
+                    const statusColor = PROGRAM_STATUS_COLOR[item.status ?? "upcoming"];
+                    return (
+                      <View
+                        key={item.id}
+                        style={[styles.programRow, i === restOfProgram.length - 1 && styles.programRowLast]}
+                      >
+                        <View style={[styles.programIcon, { backgroundColor: `${statusColor}1a` }]}>
+                          <Ionicons name={PROGRAM_ICON[item.type]} size={20} color={statusColor} />
+                        </View>
+                        <View style={styles.programInfo}>
+                          <Text style={styles.programTitle}>{item.title}</Text>
+                          <Text style={styles.programMeta}>
+                            {PROGRAM_TYPE_LABEL[item.type]} · {item.nextDate}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </Animated.View>
+              </>
+            ) : null}
           </>
         )}
       </Animated.ScrollView>
@@ -214,6 +251,52 @@ export default function Home() {
         secondaryLabel="Close"
       />
     </SafeAreaView>
+  );
+}
+
+function HomeSkeleton() {
+  return (
+    <>
+      <View style={styles.skeletonHero}>
+        <Skeleton width={100} height={11} style={styles.skeletonMb} />
+        <Skeleton width={160} height={20} style={styles.skeletonMb} />
+        <Skeleton width={90} height={32} />
+      </View>
+
+      <Card style={styles.nextCard}>
+        <View style={styles.nextTopRow}>
+          <Skeleton width={40} height={40} radius={radii.md} />
+          <View style={styles.nextInfo}>
+            <Skeleton width={70} height={10} style={styles.skeletonMb} />
+            <Skeleton width="90%" height={14} style={styles.skeletonMb} />
+            <Skeleton width={120} height={12} />
+          </View>
+        </View>
+        <Skeleton width={110} height={36} radius={radii.pill} />
+      </Card>
+
+      <View style={styles.tileGrid}>
+        <Skeleton height={92} radius={radii.lg} style={styles.skeletonTile} />
+        <Skeleton height={92} radius={radii.lg} style={styles.skeletonTile} />
+      </View>
+
+      <Skeleton height={180} radius={radii.lg} />
+
+      <View>
+        <Skeleton width={110} height={16} style={styles.skeletonMb} />
+        <View style={styles.programList}>
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={[styles.programRow, i === 2 && styles.programRowLast]}>
+              <Skeleton width={40} height={40} radius={radii.md} />
+              <View style={styles.programInfo}>
+                <Skeleton width="70%" height={14} style={styles.skeletonMb} />
+                <Skeleton width="45%" height={12} />
+              </View>
+            </View>
+          ))}
+        </View>
+      </View>
+    </>
   );
 }
 
@@ -295,13 +378,47 @@ const styles = StyleSheet.create({
     ...typography.display,
     color: colors.textInverse,
   },
-  primaryHint: {
-    color: "rgba(255,255,255,0.6)",
-    fontSize: 13,
-    marginTop: 6,
+  nextCard: {
+    gap: spacing.md,
   },
-  pairRow: {
+  nextTopRow: {
     flexDirection: "row",
+    gap: 12,
+  },
+  nextIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.md,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  nextInfo: {
+    flex: 1,
+  },
+  nextEyebrow: {
+    color: colors.gold,
+    fontSize: 11,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  nextTitle: {
+    color: colors.textPrimary,
+    fontSize: 15,
+    fontWeight: "700",
+    marginBottom: 2,
+  },
+  nextMeta: {
+    color: colors.textSecondary,
+    fontSize: 13,
+  },
+  nextCta: {
+    alignSelf: "flex-start",
+  },
+  tileGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: spacing.md,
   },
   sectionCard: {},
@@ -311,10 +428,20 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginBottom: spacing.md,
   },
-  programCard: {
+  programList: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  programRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  programRowLast: {
+    borderBottomWidth: 0,
   },
   programIcon: {
     width: 40,
@@ -336,5 +463,17 @@ const styles = StyleSheet.create({
   programMeta: {
     color: colors.textSecondary,
     fontSize: 13,
+  },
+  skeletonHero: {
+    backgroundColor: colors.backgroundAlt,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+  },
+  skeletonMb: {
+    marginBottom: 8,
+  },
+  skeletonTile: {
+    flexBasis: "47%",
+    flexGrow: 1,
   },
 });

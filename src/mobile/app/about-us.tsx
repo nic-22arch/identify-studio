@@ -1,11 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { router } from "expo-router";
-import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AppModal } from "../src/components/AppModal";
 import { Logo } from "../src/components/Logo";
 import { ScreenBackground } from "../src/components/ScreenBackground";
 import { colors, spacing, typography } from "../src/theme/tokens";
@@ -19,22 +17,18 @@ interface LinkRow {
 }
 
 export default function AboutUs() {
-  const [comingSoonFeature, setComingSoonFeature] = useState<string | null>(null);
   const version = Constants.expoConfig?.version ?? "1.0.0";
 
-  // Drafts live at docs/legal/PRIVACY_POLICY.md and docs/legal/TERMS_OF_SERVICE.md. These
-  // rows stay on the "coming soon" modal until those are reviewed and published as a PDF —
-  // swap onPress to open that URL once it exists.
   const rows: LinkRow[] = [
     {
       icon: "document-text-outline",
       label: "Privacy Policy",
-      onPress: () => setComingSoonFeature("Privacy Policy"),
+      onPress: () => router.push("/privacy-policy"),
     },
     {
       icon: "reader-outline",
       label: "Terms of Service",
-      onPress: () => setComingSoonFeature("Terms of Service"),
+      onPress: () => router.push("/terms-of-service"),
     },
   ];
 
@@ -78,17 +72,6 @@ export default function AboutUs() {
 
           <Text style={styles.version}>Version {version}</Text>
         </View>
-
-        <AppModal
-          visible={comingSoonFeature !== null}
-          onClose={() => setComingSoonFeature(null)}
-          icon="construct-outline"
-          title={comingSoonFeature ?? ""}
-          body="This section isn't part of this build yet."
-          primaryLabel="Got it"
-          onPrimary={() => setComingSoonFeature(null)}
-          secondaryLabel="Close"
-        />
       </SafeAreaView>
     </ScreenBackground>
   );
@@ -111,7 +94,7 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     paddingHorizontal: 24,
-    paddingTop: spacing.xl,
+    paddingTop: spacing.lg,
   },
   logoWrap: {
     alignItems: "center",

@@ -15,6 +15,20 @@ import { useAuth } from "../src/hooks/useAuth";
 import { colors, radii, spacing, typography } from "../src/theme/tokens";
 import type { RegistrationExtras } from "../src/types/user";
 
+/** No parent name field exists yet (see RegistrationExtras) — derive a
+ * display name from the local part of their email as a stand-in, e.g.
+ * "jane.doe99@x.com" -> "Jane Doe". */
+function deriveNameFromEmail(email: string): string {
+  const localPart = email.split("@")[0] ?? "";
+  const words = localPart
+    .split(/[._\-+]+/)
+    .map((part) => part.replace(/\d+$/, ""))
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1));
+
+  return words.length > 0 ? words.join(" ") : email;
+}
+
 export default function LinkedGuardian() {
   const { user, token } = useAuth();
 
@@ -84,6 +98,7 @@ export default function LinkedGuardian() {
             </View>
           ) : (
             <>
+              <Text style={styles.parentName}>{deriveNameFromEmail(parentEmail)}</Text>
               <View style={styles.statusRow}>
                 <Badge
                   label={extras.parentConsent ? "Consent given" : "Consent pending"}
@@ -181,6 +196,12 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: 14,
     marginBottom: spacing.xl,
+  },
+  parentName: {
+    color: colors.textPrimary,
+    fontSize: 18,
+    fontWeight: "700",
+    marginBottom: 6,
   },
   statusRow: {
     flexDirection: "row",

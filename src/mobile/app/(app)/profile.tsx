@@ -8,8 +8,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppModal } from "../../src/components/AppModal";
 import { Avatar } from "../../src/components/Avatar";
 import { Badge } from "../../src/components/Badge";
+import { SectionHeader } from "../../src/components/SectionHeader";
 import { useAuth } from "../../src/hooks/useAuth";
-import { colors, spacing, typography } from "../../src/theme/tokens";
+import { colors, spacing } from "../../src/theme/tokens";
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
 
@@ -108,7 +109,9 @@ export default function Profile() {
   return (
     <SafeAreaView style={styles.fill}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Text style={styles.pageTitle}>Profile</Text>
+        <View style={styles.titleWrap}>
+          <SectionHeader title="Profile" />
+        </View>
 
         <View style={styles.header}>
           <Pressable onPress={handleEditPhoto} disabled={uploadingAvatar} style={styles.avatarWrap}>
@@ -186,10 +189,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     paddingBottom: 140,
   },
-  pageTitle: {
-    ...typography.h2,
-    color: colors.textPrimary,
-    textAlign: "center",
+  titleWrap: {
     marginBottom: spacing.lg,
   },
   header: {

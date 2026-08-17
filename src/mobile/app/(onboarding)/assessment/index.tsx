@@ -1,6 +1,7 @@
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
@@ -14,7 +15,6 @@ import { ApiError } from "../../../src/api/client";
 import { PrimaryButton } from "../../../src/components/PrimaryButton";
 import { ProgressBar } from "../../../src/components/ProgressBar";
 import { QuestionCard } from "../../../src/components/QuestionCard";
-import { SecondaryButton } from "../../../src/components/SecondaryButton";
 import { useAuth } from "../../../src/hooks/useAuth";
 import { colors, spacing, typography } from "../../../src/theme/tokens";
 import type { AnswerSubmission, Question } from "../../../src/types/assessment";
@@ -139,16 +139,38 @@ export default function Assessment() {
 
         <View style={styles.actions}>
           {currentIndex > 0 ? (
-            <SecondaryButton label="Back" onPress={handleBack} disabled={saving} />
+            <Pressable
+              style={styles.backCircle}
+              onPress={handleBack}
+              disabled={saving}
+              hitSlop={12}
+            >
+              <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
+            </Pressable>
           ) : (
             <View style={styles.spacer} />
           )}
-          <PrimaryButton
-            label={isLast ? "See my pathway" : "Next"}
-            onPress={handleNext}
-            loading={saving}
-            disabled={!isAnswered}
-          />
+          {isLast ? (
+            <PrimaryButton
+              label="See my pathway"
+              onPress={handleNext}
+              loading={saving}
+              disabled={!isAnswered}
+            />
+          ) : (
+            <Pressable
+              style={[styles.nextCircle, (saving || !isAnswered) && styles.nextCircleDisabled]}
+              onPress={handleNext}
+              disabled={saving || !isAnswered}
+              hitSlop={8}
+            >
+              {saving ? (
+                <ActivityIndicator color={colors.navy} />
+              ) : (
+                <Ionicons name="chevron-forward" size={22} color={colors.navy} />
+              )}
+            </Pressable>
+          )}
         </View>
       </View>
     </SafeAreaView>
@@ -185,5 +207,24 @@ const styles = StyleSheet.create({
   },
   spacer: {
     width: 1,
+  },
+  backCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.backgroundAlt,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  nextCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.gold,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  nextCircleDisabled: {
+    opacity: 0.5,
   },
 });

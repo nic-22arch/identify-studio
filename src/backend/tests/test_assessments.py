@@ -121,6 +121,30 @@ def test_submit_answers_persists_responses(client, db, seed, student):
     ]
 
 
+def test_resubmitting_an_answer_replaces_it_instead_of_duplicating(client, db, seed, student):
+    question = seed.question("I enjoy building things", smet=1.0)
+    attempt = seed.attempt(student.id)
+
+    client.post(
+        f"/api/v1/assessments/{attempt['id']}/answers",
+        json={"answers": [{"question_id": question["id"], "response_value": 2}]},
+    )
+    response = client.post(
+        f"/api/v1/assessments/{attempt['id']}/answers",
+        json={"answers": [{"question_id": question["id"], "response_value": 5}]},
+    )
+
+    assert response.status_code == 204
+    assert db.rows("assessment_answers") == [
+        {
+            "attempt_id": attempt["id"],
+            "question_id": question["id"],
+            "response_value": 5.0,
+            "selected_option_id": None,
+        }
+    ]
+
+
 def test_submit_answers_rejects_out_of_range_response_value(client, seed, student):
     question = seed.question("I enjoy building things", smet=1.0)
     attempt = seed.attempt(student.id)

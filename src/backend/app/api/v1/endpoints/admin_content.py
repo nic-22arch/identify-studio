@@ -11,7 +11,13 @@ from app.models.program_module import (
     ProgramModule,
     ProgramModuleRequest,
 )
-from app.services import assessment_service, mentor_service, program_module_service
+from app.models.skill import Skill, SkillRequest
+from app.services import (
+    assessment_service,
+    mentor_service,
+    program_module_service,
+    skill_service,
+)
 from supabase import Client
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -144,3 +150,39 @@ def delete_lesson(
     client: Client = Depends(get_supabase_client),
 ) -> None:
     program_module_service.delete_lesson(client, lesson_id)
+
+
+@router.get("/skills", response_model=list[Skill])
+def list_skills(
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> list[Skill]:
+    return skill_service.list_skills(client)
+
+
+@router.post("/skills", response_model=Skill, status_code=status.HTTP_201_CREATED)
+def create_skill(
+    body: SkillRequest,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> Skill:
+    return skill_service.create_skill(client, body)
+
+
+@router.patch("/skills/{skill_id}", response_model=Skill)
+def update_skill(
+    skill_id: str,
+    body: SkillRequest,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> Skill:
+    return skill_service.update_skill(client, skill_id, body)
+
+
+@router.delete("/skills/{skill_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_skill(
+    skill_id: str,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> None:
+    skill_service.delete_skill(client, skill_id)

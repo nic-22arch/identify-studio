@@ -30,6 +30,7 @@ TABLE_DEFAULTS: dict[str, dict] = {
     "mentor_sessions": {"status": "scheduled", "venue": None},
     "program_modules": {"pathway": None},
     "lessons": {"content_url": None, "order_index": 0},
+    "skills": {"pathway": None, "skill_type": None, "order_index": 0},
     "notifications": {"read_at": None},
     "assessment_results": {"secondary_strengths": []},
 }
@@ -88,6 +89,21 @@ class FakeDatabase:
             inserted.append(dict(record))
         return inserted
 
+    def upsert(self, table: str, payload: dict | list[dict], on_conflict: list[str]) -> list[dict]:
+        payload_rows = payload if isinstance(payload, list) else [payload]
+        result = []
+        for row in payload_rows:
+            existing = next(
+                (r for r in self.rows(table) if all(r.get(col) == row.get(col) for col in on_conflict)),
+                None,
+            )
+            if existing is not None:
+                existing.update(row)
+                result.append(dict(existing))
+            else:
+                result.extend(self.insert(table, row))
+        return result
+
 
 class FakeQuery:
     """Chainable query builder covering the postgrest calls the services make."""
@@ -98,6 +114,7 @@ class FakeQuery:
         self._operation = "select"
         self._columns = "*"
         self._payload: dict | list[dict] | None = None
+        self._on_conflict: list[str] = []
         self._filters: list[tuple[str, str, object]] = []
         self._order: tuple[str, bool] | None = None
         self._limit: int | None = None
@@ -110,6 +127,12 @@ class FakeQuery:
     def insert(self, payload: dict | list[dict]) -> "FakeQuery":
         self._operation = "insert"
         self._payload = payload
+        return self
+
+    def upsert(self, payload: dict | list[dict], on_conflict: str | None = None) -> "FakeQuery":
+        self._operation = "upsert"
+        self._payload = payload
+        self._on_conflict = on_conflict.split(",") if on_conflict else []
         return self
 
     def update(self, values: dict) -> "FakeQuery":
@@ -155,6 +178,10 @@ class FakeQuery:
         if self._operation == "insert":
             assert self._payload is not None
             return SimpleNamespace(data=self._db.insert(self._table, self._payload))
+
+        if self._operation == "upsert":
+            assert self._payload is not None
+            return SimpleNamespace(data=self._db.upsert(self._table, self._payload, self._on_conflict))
 
         rows = self._db.rows(self._table)
         matched = [row for row in rows if self._matches(row)]
@@ -368,6 +395,23 @@ class Seeder:
     def lesson(self, module_id: str, title: str = "Lesson", order_index: int = 0) -> dict:
         return self.db.insert(
             "lessons", {"module_id": module_id, "title": title, "order_index": order_index}
+        )[0]
+
+    def skill(
+        self,
+        skill_name: str = "Skill",
+        pathway: str | None = None,
+        skill_type: str | None = None,
+        order_index: int = 0,
+    ) -> dict:
+        return self.db.insert(
+            "skills",
+            {
+                "skill_name": skill_name,
+                "pathway": pathway,
+                "skill_type": skill_type,
+                "order_index": order_index,
+            },
         )[0]
 
     def attempt(self, student_id: str, status: str = "in_progress", **extra) -> dict:

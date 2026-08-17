@@ -9,15 +9,25 @@ interface BadgeProps {
   showDot?: boolean;
   /** Turns the badge into a filter-pill toggle: solid navy + white text when true, backgroundAlt + navy text when false. */
   selected?: boolean;
+  /** Light-on-dark styling (translucent white fill, white text) for badges rendered on a navy/gradient background instead of a light surface. */
+  inverse?: boolean;
   onPress?: () => void;
 }
 
-export function Badge({ label, color = colors.navy, showDot = true, selected, onPress }: BadgeProps) {
+export function Badge({
+  label,
+  color = colors.navy,
+  showDot = true,
+  selected,
+  inverse,
+  onPress,
+}: BadgeProps) {
   const isFilter = onPress !== undefined;
   const content = (
     <View
       style={[
         styles.badge,
+        inverse && styles.inverse,
         isFilter && (selected ? styles.filterSelected : styles.filterUnselected),
       ]}
     >
@@ -26,6 +36,7 @@ export function Badge({ label, color = colors.navy, showDot = true, selected, on
         style={[
           styles.label,
           isFilter ? (selected ? styles.filterLabelSelected : styles.filterLabelUnselected) : { color },
+          inverse && styles.inverseLabel,
         ]}
       >
         {label}
@@ -74,5 +85,11 @@ const styles = StyleSheet.create({
   },
   filterLabelUnselected: {
     color: colors.navy,
+  },
+  inverse: {
+    backgroundColor: "rgba(255,255,255,0.14)",
+  },
+  inverseLabel: {
+    color: colors.textInverse,
   },
 });

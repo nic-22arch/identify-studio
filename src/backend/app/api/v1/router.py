@@ -10,6 +10,7 @@ from app.api.v1.endpoints import (
     mentor,
     notifications,
     parent,
+    skills,
     users,
 )
 
@@ -24,3 +25,4 @@ router.include_router(mentor.router)
 router.include_router(admin_users.router)
 router.include_router(admin_content.router)
 router.include_router(notifications.router)
+router.include_router(skills.router)
