@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
     admin_content,
+    admin_dashboard,
     admin_users,
     assessments,
     auth,
@@ -10,6 +11,7 @@ from app.api.v1.endpoints import (
     mentor,
     notifications,
     parent,
+    quizzes,
     skills,
     users,
 )
@@ -24,5 +26,7 @@ router.include_router(parent.router)
 router.include_router(mentor.router)
 router.include_router(admin_users.router)
 router.include_router(admin_content.router)
+router.include_router(admin_dashboard.router)
 router.include_router(notifications.router)
 router.include_router(skills.router)
+router.include_router(quizzes.router)

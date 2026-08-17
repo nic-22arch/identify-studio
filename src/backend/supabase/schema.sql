@@ -66,6 +66,17 @@ create table if not exists parent_links (
     unique (parent_id, student_id)
 );
 
+-- Mentor read-only access to the students they manage (mirrors parent_links). Links are
+-- created by an admin, not derived from session history.
+
+create table if not exists mentor_links (
+    id uuid primary key default gen_random_uuid(),
+    mentor_id uuid not null references auth.users (id),
+    student_id uuid not null references auth.users (id),
+    created_at timestamptz not null default now(),
+    unique (mentor_id, student_id)
+);
+
 -- Mentor schedule + notes (FR-009/010). Sessions are created by admin scheduling (FR-012);
 -- mentors only read/update their own.
 
@@ -144,6 +155,40 @@ create table if not exists notifications (
     read_at timestamptz
 );
 
+-- Quiz grading (client request, Aug 2026). Quizzes are admin-authored content tied to a
+-- lesson; students submit answers, mentors managing that student (via mentor_links) grade
+-- them. Grade fields live on the submission row rather than a separate table, matching the
+-- session_notes precedent of one row per event. Retakes are a per-quiz setting
+-- (max_attempts, null = unlimited) rather than a global rule, so no unique constraint on
+-- (quiz_id, student_id) — full attempt history is kept, attempt_number distinguishes them.
+
+create table if not exists quizzes (
+    id uuid primary key default gen_random_uuid(),
+    lesson_id uuid not null references lessons (id) on delete cascade,
+    title text not null,
+    instructions text,
+    questions jsonb not null default '[]', -- [{id, prompt, question_type: short_answer|multiple_choice, options?: [{id,label}]}]
+    max_attempts int, -- null = unlimited retakes
+    created_at timestamptz not null default now()
+);
+
+create table if not exists quiz_submissions (
+    id uuid primary key default gen_random_uuid(),
+    quiz_id uuid not null references quizzes (id),
+    student_id uuid not null references auth.users (id),
+    attempt_number int not null default 1,
+    answers jsonb not null default '{}', -- {question_id: answer_text_or_option_id}
+    status text not null default 'submitted' check (status in ('submitted', 'graded')),
+    score numeric,
+    feedback text,
+    graded_by uuid references auth.users (id),
+    submitted_at timestamptz not null default now(),
+    graded_at timestamptz
+);
+
+create index if not exists quiz_submissions_lookup_idx
+    on quiz_submissions (quiz_id, student_id, attempt_number desc);
+
 -- Row Level Security (see migrations/20260817120000_enable_rls.sql for the
 -- full rationale). The anon+JWT client is authorized per-row from here on;
 -- app/dependencies.py::get_supabase_client attaches the caller's bearer token
@@ -161,6 +206,15 @@ as $$
     select exists (
         select 1 from parent_links
         where parent_id = auth.uid() and student_id = target_student
+    );
+$$;
+
+create or replace function public.is_linked_mentor(target_student uuid) returns boolean
+    language sql stable
+as $$
+    select exists (
+        select 1 from mentor_links
+        where mentor_id = auth.uid() and student_id = target_student
     );
 $$;
 
@@ -183,7 +237,9 @@ create policy skills_admin_write on skills for all using (is_admin());
 alter table assessment_attempts enable row level security;
 
 create policy assessment_attempts_select on assessment_attempts
-    for select using (student_id = auth.uid() or is_linked_parent(student_id) or is_admin());
+    for select using (
+        student_id = auth.uid() or is_linked_parent(student_id) or is_linked_mentor(student_id) or is_admin()
+    );
 
 create policy assessment_attempts_insert on assessment_attempts
     for insert with check (student_id = auth.uid());
@@ -209,7 +265,10 @@ create policy assessment_results_select on assessment_results
     for select using (exists (
         select 1 from assessment_attempts a
         where a.id = attempt_id
-          and (a.student_id = auth.uid() or is_linked_parent(a.student_id) or is_admin())
+          and (
+            a.student_id = auth.uid() or is_linked_parent(a.student_id)
+            or is_linked_mentor(a.student_id) or is_admin()
+          )
     ));
 
 create policy assessment_results_insert on assessment_results
@@ -220,7 +279,9 @@ create policy assessment_results_insert on assessment_results
 alter table enrollments enable row level security;
 
 create policy enrollments_select on enrollments
-    for select using (student_id = auth.uid() or is_linked_parent(student_id) or is_admin());
+    for select using (
+        student_id = auth.uid() or is_linked_parent(student_id) or is_linked_mentor(student_id) or is_admin()
+    );
 
 create policy enrollments_insert on enrollments
     for insert with check (student_id = auth.uid());
@@ -231,7 +292,10 @@ create policy enrollment_modules_select on enrollment_modules
     for select using (exists (
         select 1 from enrollments e
         where e.id = enrollment_id
-          and (e.student_id = auth.uid() or is_linked_parent(e.student_id) or is_admin())
+          and (
+            e.student_id = auth.uid() or is_linked_parent(e.student_id)
+            or is_linked_mentor(e.student_id) or is_admin()
+          )
     ));
 
 create policy enrollment_modules_insert on enrollment_modules
@@ -254,7 +318,10 @@ create policy enrollment_lessons_select on enrollment_lessons
         select 1 from enrollment_modules em
         join enrollments e on e.id = em.enrollment_id
         where em.id = enrollment_module_id
-          and (e.student_id = auth.uid() or is_linked_parent(e.student_id) or is_admin())
+          and (
+            e.student_id = auth.uid() or is_linked_parent(e.student_id)
+            or is_linked_mentor(e.student_id) or is_admin()
+          )
     ));
 
 create policy enrollment_lessons_insert on enrollment_lessons
@@ -283,6 +350,13 @@ create policy parent_links_select on parent_links
 
 create policy parent_links_admin_write on parent_links for all using (is_admin());
 
+alter table mentor_links enable row level security;
+
+create policy mentor_links_select on mentor_links
+    for select using (mentor_id = auth.uid() or is_admin());
+
+create policy mentor_links_admin_write on mentor_links for all using (is_admin());
+
 alter table mentor_sessions enable row level security;
 
 create policy mentor_sessions_select on mentor_sessions
@@ -309,3 +383,22 @@ create policy notifications_select on notifications
 
 create policy notifications_insert on notifications
     for insert with check (user_id = auth.uid() or is_admin());
+
+alter table quizzes enable row level security;
+create policy quizzes_select_any on quizzes for select using (true);
+create policy quizzes_admin_write on quizzes for all using (is_admin());
+
+alter table quiz_submissions enable row level security;
+
+create policy quiz_submissions_select on quiz_submissions
+    for select using (
+        student_id = auth.uid() or is_linked_mentor(student_id)
+        or is_linked_parent(student_id) or is_admin()
+    );
+
+create policy quiz_submissions_insert on quiz_submissions
+    for insert with check (student_id = auth.uid());
+
+create policy quiz_submissions_grade on quiz_submissions
+    for update using (is_linked_mentor(student_id) or is_admin())
+    with check (is_linked_mentor(student_id) or is_admin());

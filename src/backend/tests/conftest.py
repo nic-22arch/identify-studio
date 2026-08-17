@@ -33,6 +33,15 @@ TABLE_DEFAULTS: dict[str, dict] = {
     "skills": {"pathway": None, "skill_type": None, "order_index": 0},
     "notifications": {"read_at": None},
     "assessment_results": {"secondary_strengths": []},
+    "quizzes": {"instructions": None, "max_attempts": None},
+    "quiz_submissions": {
+        "attempt_number": 1,
+        "status": "submitted",
+        "score": None,
+        "feedback": None,
+        "graded_by": None,
+        "graded_at": None,
+    },
 }
 
 # Columns defaulting to now() in the schema.
@@ -41,8 +50,11 @@ TIMESTAMP_DEFAULTS: dict[str, list[str]] = {
     "assessment_results": ["computed_at"],
     "enrollments": ["enrolled_at"],
     "parent_links": ["created_at"],
+    "mentor_links": ["created_at"],
     "session_notes": ["created_at"],
     "notifications": ["created_at"],
+    "quizzes": ["created_at"],
+    "quiz_submissions": ["submitted_at"],
 }
 
 # Tables whose primary key is not a generated ``id`` column.
@@ -517,6 +529,49 @@ class Seeder:
     def parent_link(self, parent_id: str, student_id: str) -> dict:
         return self.db.insert(
             "parent_links", {"parent_id": parent_id, "student_id": student_id}
+        )[0]
+
+    def mentor_link(self, mentor_id: str, student_id: str) -> dict:
+        return self.db.insert(
+            "mentor_links", {"mentor_id": mentor_id, "student_id": student_id}
+        )[0]
+
+    def quiz(
+        self,
+        lesson_id: str,
+        title: str = "Quiz",
+        instructions: str | None = None,
+        questions: list[dict] | None = None,
+        max_attempts: int | None = None,
+    ) -> dict:
+        return self.db.insert(
+            "quizzes",
+            {
+                "lesson_id": lesson_id,
+                "title": title,
+                "instructions": instructions,
+                "questions": questions if questions is not None else [],
+                "max_attempts": max_attempts,
+            },
+        )[0]
+
+    def quiz_submission(
+        self,
+        quiz_id: str,
+        student_id: str,
+        answers: dict | None = None,
+        attempt_number: int = 1,
+        **extra,
+    ) -> dict:
+        return self.db.insert(
+            "quiz_submissions",
+            {
+                "quiz_id": quiz_id,
+                "student_id": student_id,
+                "answers": answers if answers is not None else {},
+                "attempt_number": attempt_number,
+                **extra,
+            },
         )[0]
 
     def notification(
