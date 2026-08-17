@@ -48,28 +48,30 @@ const ROWS: ToggleRow[] = [
 
 export default function NotificationSettings() {
   const { user, updateUser } = useAuth();
-  const [prefs, setPrefs] = useState<NotificationPreferences>(DEFAULT_PREFS);
-  const [loaded, setLoaded] = useState(false);
+  // `storedPrefs` doubles as the AsyncStorage-backed fallback (for a caller
+  // with no synced `user.notification_preferences` yet) and as an optimistic
+  // override once the user toggles a row, so the switch flips instantly
+  // instead of waiting on updateUser's round trip.
+  const [storedPrefs, setStoredPrefs] = useState<NotificationPreferences | null>(null);
 
   useEffect(() => {
-    if (user?.notification_preferences) {
-      setPrefs({ ...DEFAULT_PREFS, ...user.notification_preferences });
-      setLoaded(true);
-      return;
-    }
+    if (user?.notification_preferences || storedPrefs) return;
     AsyncStorage.getItem(PREFS_KEY).then((raw) => {
-      if (raw) setPrefs({ ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<NotificationPreferences>) });
-      setLoaded(true);
+      setStoredPrefs(
+        raw ? { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<NotificationPreferences>) } : DEFAULT_PREFS,
+      );
     });
-  }, [user?.notification_preferences]);
+  }, [user?.notification_preferences, storedPrefs]);
+
+  const prefs: NotificationPreferences =
+    storedPrefs ?? (user?.notification_preferences ? { ...DEFAULT_PREFS, ...user.notification_preferences } : DEFAULT_PREFS);
+  const loaded = storedPrefs !== null || Boolean(user?.notification_preferences);
 
   const toggle = (key: keyof NotificationPreferences) => {
-    setPrefs((prev) => {
-      const next = { ...prev, [key]: !prev[key] };
-      AsyncStorage.setItem(PREFS_KEY, JSON.stringify(next)).catch(() => undefined);
-      updateUser({ notification_preferences: next }).catch(() => undefined);
-      return next;
-    });
+    const next = { ...prefs, [key]: !prefs[key] };
+    setStoredPrefs(next);
+    AsyncStorage.setItem(PREFS_KEY, JSON.stringify(next)).catch(() => undefined);
+    updateUser({ notification_preferences: next }).catch(() => undefined);
   };
 
   return (

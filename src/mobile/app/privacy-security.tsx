@@ -98,8 +98,10 @@ function buildDataExportHtml(profile: AuthUser, extras: RegistrationExtras | nul
 export default function PrivacySecurity() {
   const { user, token, updateUser, changePassword, deleteAccount } = useAuth();
 
-  const [appLock, setAppLock] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  // `storedAppLock` doubles as the AsyncStorage-backed fallback (no signed-in
+  // user yet) and as an optimistic override once the switch is toggled, so it
+  // flips instantly instead of waiting on updateUser's round trip.
+  const [storedAppLock, setStoredAppLock] = useState<boolean | null>(null);
   const [lockUnsupported, setLockUnsupported] = useState(false);
 
   const [showPasswordForm, setShowPasswordForm] = useState(false);
@@ -118,16 +120,14 @@ export default function PrivacySecurity() {
   const [deleteError, setDeleteError] = useState(false);
 
   useEffect(() => {
-    if (user) {
-      setAppLock(Boolean(user.app_lock_enabled));
-      setLoaded(true);
-      return;
-    }
+    if (user || storedAppLock !== null) return;
     AsyncStorage.getItem(APP_LOCK_KEY).then((raw) => {
-      setAppLock(raw === "true");
-      setLoaded(true);
+      setStoredAppLock(raw === "true");
     });
-  }, [user]);
+  }, [user, storedAppLock]);
+
+  const appLock = storedAppLock ?? (user ? Boolean(user.app_lock_enabled) : false);
+  const loaded = storedAppLock !== null || Boolean(user);
 
   const toggleAppLock = async (value: boolean) => {
     if (value) {
@@ -140,7 +140,7 @@ export default function PrivacySecurity() {
         return;
       }
     }
-    setAppLock(value);
+    setStoredAppLock(value);
     AsyncStorage.setItem(APP_LOCK_KEY, String(value)).catch(() => undefined);
     updateUser({ app_lock_enabled: value }).catch(() => undefined);
   };

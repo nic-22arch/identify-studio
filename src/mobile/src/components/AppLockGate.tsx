@@ -14,15 +14,12 @@ export function AppLockGate({ children }: PropsWithChildren) {
   const { user } = useAuth();
   const appLockEnabled = Boolean(user?.app_lock_enabled);
 
-  const [locked, setLocked] = useState(false);
-  const [initialized, setInitialized] = useState(false);
+  // `user` (and therefore appLockEnabled) is already resolved by the time this
+  // mounts — app/index.tsx only routes into (app) once auth hydration finishes
+  // — so the lazy initializer below captures the real value at first render;
+  // no effect is needed just to sync an already-known value into state.
+  const [locked, setLocked] = useState(() => appLockEnabled);
   const [authenticating, setAuthenticating] = useState(false);
-
-  useEffect(() => {
-    if (!user || initialized) return;
-    setLocked(appLockEnabled);
-    setInitialized(true);
-  }, [user, appLockEnabled, initialized]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextState) => {
@@ -52,7 +49,7 @@ export function AppLockGate({ children }: PropsWithChildren) {
           <Ionicons name="lock-closed" size={28} color={colors.textInverse} />
         </View>
         <Text style={styles.title}>IDENTIFYHub is locked</Text>
-        <Text style={styles.subtitle}>Verify it's you to continue</Text>
+        <Text style={styles.subtitle}>Verify it’s you to continue</Text>
         <PrimaryButton
           label="Unlock"
           onPress={unlock}
