@@ -14,7 +14,7 @@ import { colors, radii, shadows } from "../theme/tokens";
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
 
-interface TabConfig {
+export interface TabConfig {
   name: string;
   href: Href;
   label: string;
@@ -82,13 +82,17 @@ function TabButton({ label, icon, iconActive, isFocused, ...pressableProps }: Ta
   );
 }
 
-export function FloatingTabBar() {
+interface FloatingTabBarProps {
+  tabs?: TabConfig[];
+}
+
+export function FloatingTabBar({ tabs = TABS }: FloatingTabBarProps) {
   const insets = useSafeAreaInsets();
 
   return (
     <View style={[styles.container, { bottom: insets.bottom + 16 }]} pointerEvents="box-none">
       <View style={styles.bar}>
-        {TABS.map((tab) => (
+        {tabs.map((tab) => (
           <TabTrigger key={tab.name} name={tab.name} asChild>
             <TabButton label={tab.label} icon={tab.icon} iconActive={tab.iconActive} />
           </TabTrigger>

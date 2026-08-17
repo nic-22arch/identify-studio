@@ -57,6 +57,17 @@ export const pathwayColors = {
   creative_art: "#ec4899",
 } as const;
 
+// One color per status, reused for quiz-grading state (student grade history,
+// mentor grading queue) and session status — same "one color per category"
+// pattern as pathwayColors above.
+export const statusColors = {
+  submitted: colors.gold,
+  graded: colors.mint,
+  scheduled: colors.gold,
+  completed: colors.mint,
+  cancelled: colors.coral,
+} as const;
+
 export const shadows = {
   card: {
     shadowColor: "#0b1550",
