@@ -1,13 +1,17 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppModal } from "../src/components/AppModal";
 import { ScreenBackground } from "../src/components/ScreenBackground";
 import { SectionHeader } from "../src/components/SectionHeader";
 import { colors, radii, spacing, typography } from "../src/theme/tokens";
+
+// TODO: swap for the team's real support inbox/number once confirmed.
+const SUPPORT_EMAIL = "support@identifyhub.app";
+const SUPPORT_WHATSAPP_NUMBER = "233000000000";
 
 interface Faq {
   question: string;
@@ -39,7 +43,17 @@ const FAQS: Faq[] = [
 
 export default function HelpSupport() {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
-  const [comingSoonFeature, setComingSoonFeature] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
+
+  const openEmailSupport = () => {
+    Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => setLinkError("Email Support"));
+  };
+
+  const openWhatsAppSupport = () => {
+    Linking.openURL(`https://wa.me/${SUPPORT_WHATSAPP_NUMBER}`).catch(() =>
+      setLinkError("WhatsApp Support"),
+    );
+  };
 
   return (
     <ScreenBackground>
@@ -77,20 +91,14 @@ export default function HelpSupport() {
 
           <SectionHeader title="Contact Us" />
           <View style={styles.rowsWrap}>
-            <Pressable
-              style={styles.row}
-              onPress={() => setComingSoonFeature("Email Support")}
-            >
+            <Pressable style={styles.row} onPress={openEmailSupport}>
               <View style={styles.rowIcon}>
                 <Ionicons name="mail-outline" size={18} color={colors.navy} />
               </View>
               <Text style={styles.rowLabel}>Email Support</Text>
               <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
             </Pressable>
-            <Pressable
-              style={[styles.row, styles.rowLast]}
-              onPress={() => setComingSoonFeature("WhatsApp Support")}
-            >
+            <Pressable style={[styles.row, styles.rowLast]} onPress={openWhatsAppSupport}>
               <View style={styles.rowIcon}>
                 <Ionicons name="logo-whatsapp" size={18} color={colors.navy} />
               </View>
@@ -101,14 +109,13 @@ export default function HelpSupport() {
         </View>
 
         <AppModal
-          visible={comingSoonFeature !== null}
-          onClose={() => setComingSoonFeature(null)}
-          icon="construct-outline"
-          title={comingSoonFeature ?? ""}
-          body="This section isn't part of this build yet."
+          visible={linkError !== null}
+          onClose={() => setLinkError(null)}
+          icon="alert-circle-outline"
+          title={linkError ?? ""}
+          body="Couldn't open that on this device. Please try again later."
           primaryLabel="Got it"
-          onPrimary={() => setComingSoonFeature(null)}
-          secondaryLabel="Close"
+          onPrimary={() => setLinkError(null)}
         />
       </SafeAreaView>
     </ScreenBackground>

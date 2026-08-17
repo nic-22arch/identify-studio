@@ -10,11 +10,14 @@ from app.api.v1.endpoints import (
     mentor,
     notifications,
     parent,
+    skills,
+    users,
 )
 
 router = APIRouter(prefix="/api/v1")
 router.include_router(health.router)
 router.include_router(auth.router)
+router.include_router(users.router)
 router.include_router(assessments.router)
 router.include_router(dashboard.router)
 router.include_router(parent.router)
@@ -22,3 +25,4 @@ router.include_router(mentor.router)
 router.include_router(admin_users.router)
 router.include_router(admin_content.router)
 router.include_router(notifications.router)
+router.include_router(skills.router)

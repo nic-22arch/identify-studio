@@ -20,15 +20,49 @@ export async function register(params: {
   email: string;
   password: string;
   fullName: string;
+  parentEmail: string;
+  parentalConsent: boolean;
 }): Promise<AuthResponse> {
   return apiRequest<AuthResponse>("/auth/register", {
     method: "POST",
-    body: { email: params.email, password: params.password, full_name: params.fullName },
+    body: {
+      email: params.email,
+      password: params.password,
+      full_name: params.fullName,
+      // Sign-up is student-only (see the age-gating/parental-consent flow in
+      // app/(auth)/sign-up.tsx) — RegisterRequest requires role plus
+      // parental_consent/parent_email for that role.
+      role: "student",
+      parental_consent: params.parentalConsent,
+      parent_email: params.parentEmail,
+    },
   });
 }
 
 export async function logout(token: string): Promise<void> {
   await apiRequest<void>("/auth/logout", { method: "POST", token });
+}
+
+export async function forgotPassword(email: string): Promise<void> {
+  await apiRequest<void>("/auth/forgot-password", {
+    method: "POST",
+    body: { email },
+  });
+}
+
+export async function resetPassword(params: {
+  accessToken: string;
+  refreshToken: string;
+  newPassword: string;
+}): Promise<void> {
+  await apiRequest<void>("/auth/reset-password", {
+    method: "POST",
+    body: {
+      access_token: params.accessToken,
+      refresh_token: params.refreshToken,
+      new_password: params.newPassword,
+    },
+  });
 }
 
 const EXTRAS_KEY_PREFIX = "identify-studio-engine:registration-extras:";

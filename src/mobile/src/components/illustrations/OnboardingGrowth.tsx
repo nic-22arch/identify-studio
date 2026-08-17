@@ -1,4 +1,13 @@
+import { useEffect } from "react";
 import Svg, { Circle, G, Path } from "react-native-svg";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 
 import { colors } from "../../theme/tokens";
 
@@ -7,36 +16,51 @@ interface OnboardingGrowthProps {
 }
 
 /**
- * An ascending step/bar shape with a small figure at the top — represents
- * tracking growth. Mint appears only as a small secondary highlight on the
- * figure; gold stays the dominant accent, per the growth/success-adjacent
- * exception in the illustration recipe.
+ * Ascending, alternating-color steps with a figure and sparkles at the top —
+ * represents tracking growth and celebrating progress.
  */
-export function OnboardingGrowth({ size = 140 }: OnboardingGrowthProps) {
+export function OnboardingGrowth({ size = 240 }: OnboardingGrowthProps) {
+  const reducedMotion = useReducedMotion();
+  const floatY = useSharedValue(0);
+
+  useEffect(() => {
+    if (reducedMotion) return;
+    floatY.value = withRepeat(
+      withTiming(-8, { duration: 1300, easing: Easing.inOut(Easing.sin) }),
+      -1,
+      true,
+    );
+  }, [reducedMotion, floatY]);
+
+  const floatStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: floatY.value }],
+  }));
+
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100">
-      <Path
-        d="M18,50 C15,30 34,13 54,17 C74,13 90,32 85,52 C89,71 68,88 49,84 C29,88 13,69 18,50 Z"
-        fill={colors.gold}
-        opacity={0.12}
-      />
-      <Path
-        d="M14,66 Q22,60 30,66"
-        stroke={colors.gold}
-        strokeWidth={2}
-        strokeLinecap="round"
-        fill="none"
-        opacity={0.08}
-      />
-      <G>
-        <Path d="M22,82 L38,82 L38,68 L22,68 Z" fill={colors.navy} opacity={0.4} />
-        <Path d="M38,82 L54,82 L54,54 L38,54 Z" fill={colors.navy} opacity={0.65} />
-        <Path d="M54,82 L70,82 L70,38 L54,38 Z" fill={colors.navy} />
-      </G>
-      <G>
-        <Circle cx={62} cy={24} r={7} fill={colors.gold} />
-        <Path d="M55,38 C55,29 58,32 62,32 C66,32 69,29 69,38 Z" fill={colors.mint} />
-      </G>
-    </Svg>
+    <Animated.View style={floatStyle}>
+      <Svg width={size} height={size} viewBox="0 0 100 100">
+        <Path
+          d="M18,50 C15,28 36,11 56,15 C76,11 92,30 87,52 C91,73 68,90 49,86 C27,90 11,71 18,50 Z"
+          fill={colors.goldSoft}
+        />
+        <G>
+          <Path d="M20,82 L38,82 L38,66 L20,66 Z" fill={colors.navy} />
+          <Path d="M38,82 L56,82 L56,52 L38,52 Z" fill={colors.mint} />
+          <Path d="M56,82 L74,82 L74,34 L56,34 Z" fill={colors.gold} />
+        </G>
+        <G>
+          <Circle cx={65} cy={20} r={8} fill={colors.gold} />
+          <Path d="M57,34 C57,24 60,28 65,28 C70,28 73,24 73,34 Z" fill={colors.navy} />
+        </G>
+        <Path
+          d="M84,14 L85.5,17.5 L89,19 L85.5,20.5 L84,24 L82.5,20.5 L79,19 L82.5,17.5 Z"
+          fill={colors.mint}
+        />
+        <Path
+          d="M14,30 L15.2,32.8 L18,34 L15.2,35.2 L14,38 L12.8,35.2 L10,34 L12.8,32.8 Z"
+          fill={colors.gold}
+        />
+      </Svg>
+    </Animated.View>
   );
 }

@@ -24,6 +24,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "flex-start",
+    flexShrink: 1,
     gap: 10,
   },
   box: {

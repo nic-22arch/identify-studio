@@ -1,7 +1,7 @@
 from fastapi import HTTPException, status
 
 from app.models.auth import Role
-from supabase import Client
+from supabase import Client, create_client
 
 
 def register_user(
@@ -61,3 +61,31 @@ def logout_user(admin_client: Client, access_token: str) -> None:
         admin_client.auth.admin.sign_out(access_token)
     except Exception as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+
+
+def request_password_reset(client: Client, email: str, redirect_to: str) -> None:
+    try:
+        client.auth.reset_password_for_email(email, {"redirect_to": redirect_to})
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+
+
+def confirm_password_reset(
+    supabase_url: str,
+    supabase_anon_key: str,
+    access_token: str,
+    refresh_token: str,
+    new_password: str,
+) -> None:
+    # A fresh, request-scoped client — never the shared cached one — because
+    # set_session mutates that client's session state, which would leak this
+    # recovery session into other requests sharing the cached instance.
+    client = create_client(supabase_url, supabase_anon_key)
+    try:
+        client.auth.set_session(access_token, refresh_token)
+        client.auth.update_user({"password": new_password})
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This reset link is invalid or has expired. Please request a new one.",
+        ) from exc

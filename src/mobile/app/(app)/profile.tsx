@@ -1,14 +1,16 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppModal } from "../../src/components/AppModal";
 import { Avatar } from "../../src/components/Avatar";
 import { Badge } from "../../src/components/Badge";
+import { SectionHeader } from "../../src/components/SectionHeader";
 import { useAuth } from "../../src/hooks/useAuth";
-import { colors, spacing, typography } from "../../src/theme/tokens";
+import { colors, spacing } from "../../src/theme/tokens";
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
 
@@ -20,10 +22,11 @@ interface MenuRow {
 }
 
 export default function Profile() {
-  const { user, logout } = useAuth();
-  const [comingSoonFeature, setComingSoonFeature] = useState<string | null>(null);
+  const { user, logout, uploadAvatar } = useAuth();
   const [signOutVisible, setSignOutVisible] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
 
   const firstName = (user?.full_name ?? "").trim().split(" ")[0] || "Student";
   const initial = firstName.charAt(0).toUpperCase() || "S";
@@ -36,6 +39,31 @@ export default function Profile() {
     } finally {
       setSigningOut(false);
       setSignOutVisible(false);
+    }
+  };
+
+  const handleEditPhoto = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setAvatarError(true);
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (result.canceled || !result.assets[0]) return;
+
+    setUploadingAvatar(true);
+    try {
+      await uploadAvatar(result.assets[0].uri);
+    } catch {
+      setAvatarError(true);
+    } finally {
+      setUploadingAvatar(false);
     }
   };
 
@@ -81,14 +109,22 @@ export default function Profile() {
   return (
     <SafeAreaView style={styles.fill}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Text style={styles.pageTitle}>Profile</Text>
+        <View style={styles.titleWrap}>
+          <SectionHeader title="Profile" />
+        </View>
 
         <View style={styles.header}>
-          <Pressable onPress={() => setComingSoonFeature("Edit photo")} style={styles.avatarWrap}>
-            <Avatar initial={initial} size={84} />
-            <View style={styles.editBadge}>
-              <Ionicons name="pencil" size={12} color={colors.textInverse} />
-            </View>
+          <Pressable onPress={handleEditPhoto} disabled={uploadingAvatar} style={styles.avatarWrap}>
+            <Avatar initial={initial} size={84} uri={user?.avatar_url} />
+            {uploadingAvatar ? (
+              <View style={styles.avatarOverlay}>
+                <ActivityIndicator color={colors.textInverse} />
+              </View>
+            ) : (
+              <View style={styles.editBadge}>
+                <Ionicons name="pencil" size={12} color={colors.textInverse} />
+              </View>
+            )}
           </Pressable>
           <Text style={styles.name}>{user?.full_name ?? "Student"}</Text>
           <Badge label="Student" />
@@ -120,14 +156,13 @@ export default function Profile() {
       </ScrollView>
 
       <AppModal
-        visible={comingSoonFeature !== null}
-        onClose={() => setComingSoonFeature(null)}
-        icon="construct-outline"
-        title={comingSoonFeature ?? ""}
-        body="This section isn't part of this build yet."
+        visible={avatarError}
+        onClose={() => setAvatarError(false)}
+        icon="alert-circle-outline"
+        title="Couldn't update photo"
+        body="We couldn't update your profile photo. Please check permissions and try again."
         primaryLabel="Got it"
-        onPrimary={() => setComingSoonFeature(null)}
-        secondaryLabel="Close"
+        onPrimary={() => setAvatarError(false)}
       />
 
       <AppModal
@@ -154,10 +189,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     paddingBottom: 140,
   },
-  pageTitle: {
-    ...typography.h2,
-    color: colors.textPrimary,
-    textAlign: "center",
+  titleWrap: {
     marginBottom: spacing.lg,
   },
   header: {
@@ -179,6 +211,17 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 2,
     borderColor: colors.background,
+  },
+  avatarOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 42,
+    backgroundColor: "rgba(7,13,56,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   name: {
     color: colors.textPrimary,

@@ -21,7 +21,7 @@ import { PrimaryButton } from "../../src/components/PrimaryButton";
 import { ScreenBackground } from "../../src/components/ScreenBackground";
 import { TextField } from "../../src/components/TextField";
 import { useAuth } from "../../src/hooks/useAuth";
-import { colors, radii, typography } from "../../src/theme/tokens";
+import { colors, radii, spacing, typography } from "../../src/theme/tokens";
 
 const MIN_AGE = 12;
 const MAX_AGE = 18;
@@ -93,9 +93,11 @@ export default function SignUp() {
         email: email.trim(),
         password,
         fullName: `${firstName.trim()} ${lastName.trim()}`.trim(),
+        parentEmail: parentEmail.trim(),
+        parentalConsent: parentConsent,
       });
 
-      // TODO: backend doesn't persist DOB/consent yet. Swap to RegisterRequest
+      // TODO: backend doesn't persist DOB/phone yet. Swap to RegisterRequest
       // fields (src/backend/app/models/auth.py) once the model supports them.
       await saveRegistrationExtras(user.id, {
         dateOfBirth: dob.toISOString().slice(0, 10),
@@ -104,7 +106,7 @@ export default function SignUp() {
         parentConsent,
       });
 
-      router.replace("/home");
+      router.replace("/assessment");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
     } finally {
@@ -135,8 +137,8 @@ export default function SignUp() {
             <View style={styles.logoWrap}>
               <Logo />
             </View>
+
             <Text style={styles.title}>Create an account</Text>
-            <Text style={styles.subtitle}>Start your IDENTIFY journey</Text>
 
             <View style={styles.row}>
               <TextField
@@ -215,6 +217,18 @@ export default function SignUp() {
               />
             </View>
 
+            <Text style={styles.legalText}>
+              By signing up, you agree to our{" "}
+              <Text style={styles.link} onPress={() => router.push("/privacy-policy")}>
+                Privacy Policy
+              </Text>{" "}
+              and{" "}
+              <Text style={styles.link} onPress={() => router.push("/terms-of-service")}>
+                Terms of Service
+              </Text>
+              .
+            </Text>
+
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
             <PrimaryButton
@@ -254,24 +268,18 @@ const styles = StyleSheet.create({
   },
   scroll: {
     paddingHorizontal: 24,
-    paddingTop: 8,
+    paddingTop: spacing.md,
     paddingBottom: 40,
   },
   logoWrap: {
     alignSelf: "center",
-    marginBottom: 20,
+    marginBottom: 16,
   },
   title: {
     ...typography.h1,
     color: colors.textPrimary,
     fontSize: 24,
-    marginBottom: 6,
-    textAlign: "center",
-  },
-  subtitle: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    marginBottom: 16,
+    marginBottom: spacing.md,
     textAlign: "center",
   },
   row: {
@@ -318,6 +326,13 @@ const styles = StyleSheet.create({
   consentRow: {
     marginTop: 10,
   },
+  legalText: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 10,
+    textAlign: "center",
+  },
   link: {
     color: colors.gold,
     fontSize: 13,
@@ -331,7 +346,7 @@ const styles = StyleSheet.create({
   },
   cta: {
     width: "100%",
-    marginTop: 18,
+    marginTop: spacing.xl,
   },
   loginRow: {
     flexDirection: "row",

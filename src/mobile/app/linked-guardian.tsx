@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getRegistrationExtras, saveRegistrationExtras } from "../src/api/auth";
+import { resendConsentRequest } from "../src/api/users";
 import { AppModal } from "../src/components/AppModal";
 import { Badge } from "../src/components/Badge";
 import { PrimaryButton } from "../src/components/PrimaryButton";
@@ -14,15 +15,30 @@ import { useAuth } from "../src/hooks/useAuth";
 import { colors, radii, spacing, typography } from "../src/theme/tokens";
 import type { RegistrationExtras } from "../src/types/user";
 
+/** No parent name field exists yet (see RegistrationExtras) — derive a
+ * display name from the local part of their email as a stand-in, e.g.
+ * "jane.doe99@x.com" -> "Jane Doe". */
+function deriveNameFromEmail(email: string): string {
+  const localPart = email.split("@")[0] ?? "";
+  const words = localPart
+    .split(/[._\-+]+/)
+    .map((part) => part.replace(/\d+$/, ""))
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1));
+
+  return words.length > 0 ? words.join(" ") : email;
+}
+
 export default function LinkedGuardian() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
 
   const [extras, setExtras] = useState<RegistrationExtras | null>(null);
   const [parentEmail, setParentEmail] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showSaved, setShowSaved] = useState(false);
-  const [comingSoon, setComingSoon] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendResult, setResendResult] = useState<"success" | "error" | null>(null);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -49,6 +65,19 @@ export default function LinkedGuardian() {
     }
   };
 
+  const handleResendConsent = async () => {
+    if (!token || !extras?.parentEmail) return;
+    setResending(true);
+    try {
+      await resendConsentRequest(token, extras.parentEmail);
+      setResendResult("success");
+    } catch {
+      setResendResult("error");
+    } finally {
+      setResending(false);
+    }
+  };
+
   return (
     <ScreenBackground>
       <SafeAreaView style={styles.fill}>
@@ -69,6 +98,7 @@ export default function LinkedGuardian() {
             </View>
           ) : (
             <>
+              <Text style={styles.parentName}>{deriveNameFromEmail(parentEmail)}</Text>
               <View style={styles.statusRow}>
                 <Badge
                   label={extras.parentConsent ? "Consent given" : "Consent pending"}
@@ -93,9 +123,16 @@ export default function LinkedGuardian() {
               />
 
               {!extras.parentConsent ? (
-                <Pressable onPress={() => setComingSoon(true)} hitSlop={8} style={styles.resendRow}>
+                <Pressable
+                  onPress={handleResendConsent}
+                  disabled={resending}
+                  hitSlop={8}
+                  style={styles.resendRow}
+                >
                   <Ionicons name="refresh-outline" size={16} color={colors.gold} />
-                  <Text style={styles.resendLabel}>Resend consent request</Text>
+                  <Text style={styles.resendLabel}>
+                    {resending ? "Sending…" : "Resend consent request"}
+                  </Text>
                 </Pressable>
               ) : null}
             </>
@@ -113,14 +150,17 @@ export default function LinkedGuardian() {
         />
 
         <AppModal
-          visible={comingSoon}
-          onClose={() => setComingSoon(false)}
-          icon="construct-outline"
-          title="Resend consent request"
-          body="This section isn't part of this build yet."
+          visible={resendResult !== null}
+          onClose={() => setResendResult(null)}
+          icon={resendResult === "success" ? "checkmark-circle-outline" : "alert-circle-outline"}
+          title={resendResult === "success" ? "Request sent" : "Couldn't send request"}
+          body={
+            resendResult === "success"
+              ? "We've sent a new consent request to your parent/guardian's email."
+              : "Something went wrong sending the request. Please try again."
+          }
           primaryLabel="Got it"
-          onPrimary={() => setComingSoon(false)}
-          secondaryLabel="Close"
+          onPrimary={() => setResendResult(null)}
         />
       </SafeAreaView>
     </ScreenBackground>
@@ -156,6 +196,12 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: 14,
     marginBottom: spacing.xl,
+  },
+  parentName: {
+    color: colors.textPrimary,
+    fontSize: 18,
+    fontWeight: "700",
+    marginBottom: 6,
   },
   statusRow: {
     flexDirection: "row",

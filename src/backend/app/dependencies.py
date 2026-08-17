@@ -10,6 +10,7 @@ from app.models.auth import Role
 from supabase import Client, create_client
 
 bearer_scheme = HTTPBearer()
+_optional_bearer_scheme = HTTPBearer(auto_error=False)
 
 
 class CurrentUser(BaseModel):
@@ -17,14 +18,19 @@ class CurrentUser(BaseModel):
     role: Role
 
 
-@lru_cache
-def _get_client() -> Client:
+def get_supabase_client(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_optional_bearer_scheme),
+) -> Client:
+    """Anon-key client, built fresh per request (never cached/shared — a shared
+    client would leak one caller's session into another's). If the caller sent a
+    bearer token, it's attached to PostgREST so `auth.uid()`/`auth.jwt()` resolve
+    correctly in RLS policies; endpoints that don't require auth still work
+    (Postgres just sees the `anon` role instead of `authenticated`)."""
     settings = get_settings()
-    return create_client(settings.supabase_url, settings.supabase_anon_key)
-
-
-def get_supabase_client() -> Client:
-    return _get_client()
+    client = create_client(settings.supabase_url, settings.supabase_anon_key)
+    if credentials is not None:
+        client.postgrest.auth(credentials.credentials)
+    return client
 
 
 @lru_cache

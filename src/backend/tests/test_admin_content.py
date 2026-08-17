@@ -23,6 +23,27 @@ def test_created_question_appears_in_the_assessment(client, admin):
     assert [question["text"] for question in questions] == ["I like solving puzzles"]
 
 
+def test_admin_creates_a_multiple_choice_question(client, db, admin):
+    response = client.post(
+        "/api/v1/admin/questions",
+        json={
+            "text": "Pick one",
+            "question_type": "multiple_choice",
+            "options": [
+                {"id": "opt_smet", "label": "Build something", "pathway_weights": {"smet": 1.0}},
+                {"id": "opt_art", "label": "Draw something", "pathway_weights": {"creative_art": 1.0}},
+            ],
+        },
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["question_type"] == "multiple_choice"
+    assert [option["id"] for option in body["options"]] == ["opt_smet", "opt_art"]
+    assert len(db.rows("questions")) == 1
+
+
 def test_creating_a_question_with_unknown_pathway_returns_422(client, admin):
     response = client.post(
         "/api/v1/admin/questions",
@@ -275,6 +296,117 @@ def test_student_cannot_create_questions(client, student):
     response = client.post(
         "/api/v1/admin/questions",
         json={"text": "Sneaky", "pathway_weights": {"smet": 1.0}},
+        headers=student.headers,
+    )
+
+    assert response.status_code == 403
+
+
+def test_admin_lists_skills(client, admin, seed):
+    seed.skill("Teamwork")
+    seed.skill("Coding", pathway="smet", skill_type="hard")
+
+    response = client.get("/api/v1/admin/skills", headers=admin.headers)
+
+    assert response.status_code == 200
+    assert {skill["skill_name"] for skill in response.json()} == {"Teamwork", "Coding"}
+
+
+def test_admin_creates_a_core_skill(client, db, admin):
+    response = client.post(
+        "/api/v1/admin/skills",
+        json={"skill_name": "Teamwork"},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["skill_name"] == "Teamwork"
+    assert body["pathway"] is None
+    assert body["skill_type"] is None
+    assert len(db.rows("skills")) == 1
+
+
+def test_admin_creates_a_pathway_skill_with_hard_type(client, admin):
+    response = client.post(
+        "/api/v1/admin/skills",
+        json={"skill_name": "Coding", "pathway": "smet", "skill_type": "hard"},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["pathway"] == "smet"
+    assert body["skill_type"] == "hard"
+
+
+def test_creating_a_pathway_skill_without_type_returns_422(client, admin):
+    response = client.post(
+        "/api/v1/admin/skills",
+        json={"skill_name": "Coding", "pathway": "smet"},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 422
+
+
+def test_creating_a_skill_with_invalid_skill_type_returns_422(client, admin):
+    response = client.post(
+        "/api/v1/admin/skills",
+        json={"skill_name": "Coding", "pathway": "smet", "skill_type": "medium"},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 422
+
+
+def test_admin_updates_a_skill(client, db, admin, seed):
+    skill = seed.skill("Old Name")
+
+    response = client.patch(
+        f"/api/v1/admin/skills/{skill['id']}",
+        json={"skill_name": "New Name"},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["skill_name"] == "New Name"
+    assert db.rows("skills")[0]["skill_name"] == "New Name"
+
+
+def test_updating_unknown_skill_returns_404(client, admin):
+    response = client.patch(
+        "/api/v1/admin/skills/does-not-exist",
+        json={"skill_name": "Ghost"},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 404
+
+
+def test_admin_deletes_a_skill(client, db, admin, seed):
+    skill = seed.skill("Retired Skill")
+
+    response = client.delete(f"/api/v1/admin/skills/{skill['id']}", headers=admin.headers)
+
+    assert response.status_code == 204
+    assert db.rows("skills") == []
+
+
+def test_mentor_cannot_manage_skills(client, mentor):
+    response = client.post(
+        "/api/v1/admin/skills",
+        json={"skill_name": "Sneaky"},
+        headers=mentor.headers,
+    )
+
+    assert response.status_code == 403
+
+
+def test_student_cannot_create_skills(client, student):
+    response = client.post(
+        "/api/v1/admin/skills",
+        json={"skill_name": "Sneaky"},
         headers=student.headers,
     )
 

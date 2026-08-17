@@ -30,6 +30,7 @@ TABLE_DEFAULTS: dict[str, dict] = {
     "mentor_sessions": {"status": "scheduled", "venue": None},
     "program_modules": {"pathway": None},
     "lessons": {"content_url": None, "order_index": 0},
+    "skills": {"pathway": None, "skill_type": None, "order_index": 0},
     "notifications": {"read_at": None},
     "assessment_results": {"secondary_strengths": []},
 }
@@ -88,6 +89,21 @@ class FakeDatabase:
             inserted.append(dict(record))
         return inserted
 
+    def upsert(self, table: str, payload: dict | list[dict], on_conflict: list[str]) -> list[dict]:
+        payload_rows = payload if isinstance(payload, list) else [payload]
+        result = []
+        for row in payload_rows:
+            existing = next(
+                (r for r in self.rows(table) if all(r.get(col) == row.get(col) for col in on_conflict)),
+                None,
+            )
+            if existing is not None:
+                existing.update(row)
+                result.append(dict(existing))
+            else:
+                result.extend(self.insert(table, row))
+        return result
+
 
 class FakeQuery:
     """Chainable query builder covering the postgrest calls the services make."""
@@ -98,6 +114,7 @@ class FakeQuery:
         self._operation = "select"
         self._columns = "*"
         self._payload: dict | list[dict] | None = None
+        self._on_conflict: list[str] = []
         self._filters: list[tuple[str, str, object]] = []
         self._order: tuple[str, bool] | None = None
         self._limit: int | None = None
@@ -110,6 +127,12 @@ class FakeQuery:
     def insert(self, payload: dict | list[dict]) -> "FakeQuery":
         self._operation = "insert"
         self._payload = payload
+        return self
+
+    def upsert(self, payload: dict | list[dict], on_conflict: str | None = None) -> "FakeQuery":
+        self._operation = "upsert"
+        self._payload = payload
+        self._on_conflict = on_conflict.split(",") if on_conflict else []
         return self
 
     def update(self, values: dict) -> "FakeQuery":
@@ -155,6 +178,10 @@ class FakeQuery:
         if self._operation == "insert":
             assert self._payload is not None
             return SimpleNamespace(data=self._db.insert(self._table, self._payload))
+
+        if self._operation == "upsert":
+            assert self._payload is not None
+            return SimpleNamespace(data=self._db.upsert(self._table, self._payload, self._on_conflict))
 
         rows = self._db.rows(self._table)
         matched = [row for row in rows if self._matches(row)]
@@ -212,8 +239,24 @@ class FakeAdmin:
             raise Exception("User not found")
         if "user_metadata" in attributes:
             record["user_metadata"] = dict(attributes["user_metadata"])
+        if "password" in attributes:
+            record["password"] = attributes["password"]
         if "ban_duration" in attributes:
             record["ban_duration"] = attributes["ban_duration"]
+        return SimpleNamespace(user=_as_user(record))
+
+    def delete_user(self, user_id: str, should_soft_delete: bool = False) -> None:
+        record = self._auth.users_by_id.pop(user_id, None)
+        if record is None:
+            raise Exception("User not found")
+        self._auth.users_by_email.pop(record["email"], None)
+        self._auth.users_by_token.pop(record["token"], None)
+
+    def invite_user_by_email(self, email: str, options: dict | None = None) -> SimpleNamespace:
+        self._auth.invited_emails.append(email)
+        record = self._auth.users_by_email.get(email)
+        if record is None:
+            record = self._auth.add_user(email=email, password="invited", metadata={})
         return SimpleNamespace(user=_as_user(record))
 
 
@@ -229,6 +272,7 @@ class FakeAuth:
         self.users_by_email: dict[str, dict] = {}
         self.users_by_token: dict[str, dict] = {}
         self.signed_out_tokens: list[str] = []
+        self.invited_emails: list[str] = []
         self.admin = FakeAdmin(self)
 
     def add_user(self, email: str, password: str, metadata: dict) -> dict:
@@ -277,9 +321,39 @@ class FakeAuth:
         return SimpleNamespace(user=_as_user(record))
 
 
+class FakeBucketProxy:
+    """Stand-in for a single-bucket handle (``client.storage.from_(id)``)."""
+
+    def __init__(self, storage: "FakeStorage", bucket_id: str) -> None:
+        self._storage = storage
+        self._bucket_id = bucket_id
+
+    def upload(self, path: str, file: bytes, file_options: dict | None = None) -> None:
+        self._storage.uploads[f"{self._bucket_id}/{path}"] = file
+
+    def get_public_url(self, path: str) -> str:
+        return f"https://dummy.supabase.co/storage/v1/object/public/{self._bucket_id}/{path}"
+
+
+class FakeStorage:
+    """Stand-in for ``client.storage`` (Supabase Storage buckets)."""
+
+    def __init__(self) -> None:
+        self.uploads: dict[str, bytes] = {}
+        self.buckets: list[str] = []
+
+    def create_bucket(self, bucket_id: str, name: str | None = None, options: dict | None = None) -> dict:
+        self.buckets.append(bucket_id)
+        return {"name": bucket_id}
+
+    def from_(self, bucket_id: str) -> FakeBucketProxy:
+        return FakeBucketProxy(self, bucket_id)
+
+
 class FakeSupabaseClient:
     def __init__(self, db: FakeDatabase) -> None:
         self.auth = FakeAuth()
+        self.storage = FakeStorage()
         self.db = db
 
     def table(self, name: str) -> FakeQuery:
@@ -294,7 +368,20 @@ class Seeder:
 
     def question(self, text: str = "Question", **pathway_weights: float) -> dict:
         return self.db.insert(
-            "questions", {"text": text, "pathway_weights": pathway_weights}
+            "questions",
+            {"text": text, "question_type": "likert", "pathway_weights": pathway_weights},
+        )[0]
+
+    def mc_question(self, text: str = "Question", **option_pathway: str) -> dict:
+        """Builds a multiple-choice question with one option per `option_id=pathway` kwarg,
+        e.g. `mc_question("Pick one", opt_a="smet", opt_b="creative_art")`."""
+        options = [
+            {"id": option_id, "label": option_id, "pathway_weights": {pathway: 1.0}}
+            for option_id, pathway in option_pathway.items()
+        ]
+        return self.db.insert(
+            "questions",
+            {"text": text, "question_type": "multiple_choice", "pathway_weights": {}, "options": options},
         )[0]
 
     def program_module(
@@ -310,18 +397,42 @@ class Seeder:
             "lessons", {"module_id": module_id, "title": title, "order_index": order_index}
         )[0]
 
+    def skill(
+        self,
+        skill_name: str = "Skill",
+        pathway: str | None = None,
+        skill_type: str | None = None,
+        order_index: int = 0,
+    ) -> dict:
+        return self.db.insert(
+            "skills",
+            {
+                "skill_name": skill_name,
+                "pathway": pathway,
+                "skill_type": skill_type,
+                "order_index": order_index,
+            },
+        )[0]
+
     def attempt(self, student_id: str, status: str = "in_progress", **extra) -> dict:
         return self.db.insert(
             "assessment_attempts", {"student_id": student_id, "status": status, **extra}
         )[0]
 
-    def answer(self, attempt_id: str, question_id: str, response_value: float) -> dict:
+    def answer(
+        self,
+        attempt_id: str,
+        question_id: str,
+        response_value: float | None = None,
+        selected_option_id: str | None = None,
+    ) -> dict:
         return self.db.insert(
             "assessment_answers",
             {
                 "attempt_id": attempt_id,
                 "question_id": question_id,
                 "response_value": response_value,
+                "selected_option_id": selected_option_id,
             },
         )[0]
 

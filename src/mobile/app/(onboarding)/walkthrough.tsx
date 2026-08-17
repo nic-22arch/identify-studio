@@ -1,5 +1,4 @@
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useRef, useState, type ComponentType } from "react";
 import {
@@ -25,11 +24,12 @@ import Animated, {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PrimaryButton } from "../../src/components/PrimaryButton";
+import { ProgressBar } from "../../src/components/ProgressBar";
 import { OnboardingDiscover } from "../../src/components/illustrations/OnboardingDiscover";
 import { OnboardingGrowth } from "../../src/components/illustrations/OnboardingGrowth";
 import { OnboardingProgram } from "../../src/components/illustrations/OnboardingProgram";
 import { useAuth } from "../../src/hooks/useAuth";
-import { colors, gradients, typography } from "../../src/theme/tokens";
+import { colors, typography } from "../../src/theme/tokens";
 
 interface Slide {
   Illustration: ComponentType<{ size?: number }>;
@@ -92,8 +92,11 @@ export default function Walkthrough() {
 
   return (
     <View style={styles.fill}>
-      <LinearGradient colors={gradients.navyDepth} style={StyleSheet.absoluteFill} />
       <SafeAreaView style={styles.fill}>
+        <View style={styles.progressWrap}>
+          <ProgressBar percentage={((index + 1) / SLIDES.length) * 100} color={colors.gold} />
+        </View>
+
         <Animated.ScrollView
           ref={scrollRef}
           horizontal
@@ -105,9 +108,7 @@ export default function Walkthrough() {
         >
           {SLIDES.map((slide) => (
             <View key={slide.headlineAccent} style={[styles.slide, { width }]}>
-              <View style={styles.iconRing}>
-                <slide.Illustration size={150} />
-              </View>
+              <slide.Illustration size={240} />
               <Text style={styles.headline}>
                 {slide.headlinePrefix}
                 <Text style={styles.headlineAccent}>{slide.headlineAccent}</Text>
@@ -166,17 +167,17 @@ function Dot({
     if (reducedMotion) {
       return {
         width: active ? 24 : 8,
-        opacity: active ? 1 : 0.35,
-        backgroundColor: active ? colors.gold : "rgba(255,255,255,0.35)",
+        opacity: active ? 1 : 0.6,
+        backgroundColor: active ? colors.gold : colors.trackFill,
       };
     }
     const inputRange = [(index - 1) * width, index * width, (index + 1) * width];
     const dotWidth = interpolate(scrollX.value, inputRange, [8, 24, 8], Extrapolation.CLAMP);
-    const opacity = interpolate(scrollX.value, inputRange, [0.35, 1, 0.35], Extrapolation.CLAMP);
+    const opacity = interpolate(scrollX.value, inputRange, [0.6, 1, 0.6], Extrapolation.CLAMP);
     const backgroundColor = interpolateColor(scrollX.value, inputRange, [
-      "rgba(255,255,255,0.35)",
+      colors.trackFill,
       colors.gold,
-      "rgba(255,255,255,0.35)",
+      colors.trackFill,
     ]);
     return { width: dotWidth, opacity, backgroundColor };
   });
@@ -187,33 +188,31 @@ function Dot({
 const styles = StyleSheet.create({
   fill: {
     flex: 1,
+    backgroundColor: colors.background,
+  },
+  progressWrap: {
+    paddingHorizontal: 24,
+    paddingTop: 8,
   },
   slide: {
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 32,
   },
-  iconRing: {
-    width: 210,
-    height: 210,
-    borderRadius: 105,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 40,
-    backgroundColor: "rgba(255,255,255,0.10)",
-  },
   headline: {
     ...typography.h1,
-    color: colors.textInverse,
-    fontSize: 26,
+    color: colors.textPrimary,
+    fontSize: 30,
+    lineHeight: 36,
     textAlign: "center",
+    marginTop: 36,
     marginBottom: 12,
   },
   headlineAccent: {
     color: colors.gold,
   },
   subtext: {
-    color: "rgba(255,255,255,0.72)",
+    color: colors.textSecondary,
     fontSize: 15,
     lineHeight: 22,
     textAlign: "center",
@@ -242,7 +241,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   skipLabel: {
-    color: "rgba(255,255,255,0.72)",
+    color: colors.textSecondary,
     fontSize: 15,
   },
   nextCircle: {

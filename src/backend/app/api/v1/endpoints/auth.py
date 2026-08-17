@@ -1,12 +1,20 @@
 from fastapi import APIRouter, Depends, status
 from fastapi.security import HTTPAuthorizationCredentials
 
+from app.config import Settings, get_settings
 from app.dependencies import (
     bearer_scheme,
     get_supabase_admin_client,
     get_supabase_client,
 )
-from app.models.auth import AuthResponse, LoginRequest, MessageResponse, RegisterRequest
+from app.models.auth import (
+    AuthResponse,
+    ForgotPasswordRequest,
+    LoginRequest,
+    MessageResponse,
+    RegisterRequest,
+    ResetPasswordRequest,
+)
 from app.services import auth_service
 from supabase import Client
 
@@ -40,3 +48,32 @@ def logout(
 ) -> MessageResponse:
     auth_service.logout_user(admin_client, credentials.credentials)
     return MessageResponse(message="Successfully logged out.")
+
+
+@router.post("/forgot-password", response_model=MessageResponse)
+def forgot_password(
+    body: ForgotPasswordRequest,
+    client: Client = Depends(get_supabase_client),
+    settings: Settings = Depends(get_settings),
+) -> MessageResponse:
+    auth_service.request_password_reset(client, body.email, settings.password_reset_redirect_url)
+    # Generic message regardless of whether the email is registered, matching
+    # Supabase's own anti-enumeration behavior for this endpoint.
+    return MessageResponse(
+        message="If an account exists for that email, a password reset link has been sent."
+    )
+
+
+@router.post("/reset-password", response_model=MessageResponse)
+def reset_password(
+    body: ResetPasswordRequest,
+    settings: Settings = Depends(get_settings),
+) -> MessageResponse:
+    auth_service.confirm_password_reset(
+        settings.supabase_url,
+        settings.supabase_anon_key,
+        body.access_token,
+        body.refresh_token,
+        body.new_password,
+    )
+    return MessageResponse(message="Your password has been reset. You can now log in.")

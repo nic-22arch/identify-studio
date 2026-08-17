@@ -9,6 +9,8 @@ from app.models.assessment import (
     Pathway,
     PathwayScore,
     Question,
+    QuestionOption,
+    QuestionType,
     SavedAnswer,
 )
 from app.services import notification_service
@@ -21,10 +23,36 @@ def list_questions(client: Client) -> list[Question]:
     return [Question(**row) for row in response.data]
 
 
-def create_question(client: Client, text: str, pathway_weights: dict[Pathway, float]) -> Question:
+def _serialize_options(options: list[QuestionOption] | None) -> list[dict] | None:
+    if options is None:
+        return None
+    return [
+        {
+            "id": option.id,
+            "label": option.label,
+            "pathway_weights": {p.value: w for p, w in option.pathway_weights.items()},
+        }
+        for option in options
+    ]
+
+
+def create_question(
+    client: Client,
+    text: str,
+    question_type: QuestionType,
+    pathway_weights: dict[Pathway, float],
+    options: list[QuestionOption] | None,
+) -> Question:
     response = (
         client.table("questions")
-        .insert({"text": text, "pathway_weights": {p.value: w for p, w in pathway_weights.items()}})
+        .insert(
+            {
+                "text": text,
+                "question_type": question_type.value,
+                "pathway_weights": {p.value: w for p, w in pathway_weights.items()},
+                "options": _serialize_options(options),
+            }
+        )
         .execute()
     )
     return Question(**response.data[0])
@@ -34,13 +62,19 @@ def update_question(
     client: Client,
     question_id: str,
     text: str | None,
+    question_type: QuestionType | None,
     pathway_weights: dict[Pathway, float] | None,
+    options: list[QuestionOption] | None,
 ) -> Question:
     updates: dict = {}
     if text is not None:
         updates["text"] = text
+    if question_type is not None:
+        updates["question_type"] = question_type.value
     if pathway_weights is not None:
         updates["pathway_weights"] = {p.value: w for p, w in pathway_weights.items()}
+    if options is not None:
+        updates["options"] = _serialize_options(options)
     if not updates:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No fields to update.")
 
@@ -93,15 +127,34 @@ def start_attempt(client: Client, student_id: str) -> dict:
 
 
 def submit_answers(client: Client, attempt_id: str, answers: list[AnswerSubmission]) -> None:
-    rows = [
-        {
-            "attempt_id": attempt_id,
-            "question_id": answer.question_id,
-            "response_value": answer.response_value,
-        }
-        for answer in answers
-    ]
-    client.table("assessment_answers").insert(rows).execute()
+    questions_by_id = {question.id: question for question in list_questions(client)}
+    rows = []
+    for answer in answers:
+        question = questions_by_id.get(answer.question_id)
+        if question is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Unknown question_id: {answer.question_id}",
+            )
+        if question.question_type == QuestionType.LIKERT and answer.response_value is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Question {question.id} requires response_value.",
+            )
+        if question.question_type == QuestionType.MULTIPLE_CHOICE and not answer.selected_option_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Question {question.id} requires selected_option_id.",
+            )
+        rows.append(
+            {
+                "attempt_id": attempt_id,
+                "question_id": answer.question_id,
+                "response_value": answer.response_value,
+                "selected_option_id": answer.selected_option_id,
+            }
+        )
+    client.table("assessment_answers").upsert(rows, on_conflict="attempt_id,question_id").execute()
 
 
 def finalize_attempt(client: Client, attempt_id: str) -> AssessmentResult:

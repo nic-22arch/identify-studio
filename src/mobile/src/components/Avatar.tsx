@@ -1,15 +1,22 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 
 import { colors } from "../theme/tokens";
 
 interface AvatarProps {
   initial: string;
   size?: number;
+  uri?: string;
 }
 
-export function Avatar({ initial, size = 44 }: AvatarProps) {
+export function Avatar({ initial, size = 44, uri }: AvatarProps) {
+  const dimensions = { width: size, height: size, borderRadius: size / 2 };
+
+  if (uri) {
+    return <Image source={{ uri }} style={[styles.avatar, dimensions]} />;
+  }
+
   return (
-    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
+    <View style={[styles.avatar, dimensions]}>
       <Text style={[styles.text, { fontSize: size * 0.4 }]}>{initial}</Text>
     </View>
   );

@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     supabase_url: str
     supabase_anon_key: str
     supabase_service_role_key: str
+    # Must match src/mobile/app.json's `scheme` and be added to the Supabase
+    # project's Auth > URL Configuration > Redirect URLs allow list.
+    password_reset_redirect_url: str = "identifyhub://reset-password"
     cors_origins: list[str] = [
         "http://localhost:3000",
         "http://localhost:8081",
