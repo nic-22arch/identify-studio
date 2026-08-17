@@ -2,7 +2,7 @@
   "expo": {
     "name": "Identify Studio Engine",
     "slug": "identifyhub",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -13,6 +13,7 @@
       "bundleIdentifier": "com.cachecrew.identifystudioengine"
     },
     "android": {
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
