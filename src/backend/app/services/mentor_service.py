@@ -1,15 +1,17 @@
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
 
 from app.models.mentor import (
     CreateSessionRequest,
+    ManagedStudent,
+    MentorDashboardSummary,
     MentorSession,
     SessionNote,
     SessionStatus,
     UpdateSessionRequest,
 )
-from app.services import notification_service
+from app.services import notification_service, quiz_service
 from supabase import Client
 
 SESSION_DURATION_MINUTES = 60
@@ -167,3 +169,62 @@ def add_session_note(client: Client, session_id: str, mentor_id: str, note_text:
         .execute()
     )
     return SessionNote(**response.data[0])
+
+
+def create_link(client: Client, mentor_id: str, student_id: str) -> dict:
+    response = (
+        client.table("mentor_links")
+        .insert({"mentor_id": mentor_id, "student_id": student_id})
+        .execute()
+    )
+    if not response.data:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Could not create mentor link."
+        )
+    return response.data[0]
+
+
+def list_managed_students(client: Client, mentor_id: str) -> list[ManagedStudent]:
+    response = client.table("mentor_links").select("*").eq("mentor_id", mentor_id).execute()
+    return [
+        ManagedStudent(student_id=row["student_id"], linked_at=str(row["created_at"]))
+        for row in response.data
+    ]
+
+
+def assert_mentor_linked_to_student(client: Client, mentor_id: str, student_id: str) -> None:
+    response = (
+        client.table("mentor_links")
+        .select("id")
+        .eq("mentor_id", mentor_id)
+        .eq("student_id", student_id)
+        .execute()
+    )
+    if not response.data:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This student is not linked to your account.",
+        )
+
+
+def get_mentor_dashboard(client: Client, mentor_id: str) -> MentorDashboardSummary:
+    links_response = client.table("mentor_links").select("id").eq("mentor_id", mentor_id).execute()
+    sessions_response = (
+        client.table("mentor_sessions")
+        .select("scheduled_at")
+        .eq("mentor_id", mentor_id)
+        .eq("status", SessionStatus.SCHEDULED.value)
+        .execute()
+    )
+    now = datetime.now(UTC)
+    upcoming_count = sum(
+        1
+        for row in sessions_response.data
+        if datetime.fromisoformat(row["scheduled_at"]) >= now
+    )
+
+    return MentorDashboardSummary(
+        managed_student_count=len(links_response.data),
+        pending_grading_count=quiz_service.count_pending_submissions_for_mentor(client, mentor_id),
+        upcoming_session_count=upcoming_count,
+    )

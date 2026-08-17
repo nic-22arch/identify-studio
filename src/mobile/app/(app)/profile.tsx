@@ -79,6 +79,11 @@ export default function Profile() {
       onPress: () => router.push("/linked-guardian"),
     },
     {
+      icon: "school-outline",
+      label: "My Grades",
+      onPress: () => router.push("/grades"),
+    },
+    {
       icon: "notifications-outline",
       label: "Notifications",
       onPress: () => router.push("/notification-settings"),

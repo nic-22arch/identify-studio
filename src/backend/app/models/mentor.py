@@ -41,3 +41,19 @@ class SessionNote(BaseModel):
     mentor_id: str
     note_text: str
     created_at: str
+
+
+class MentorLinkRequest(BaseModel):
+    mentor_id: str
+    student_id: str
+
+
+class ManagedStudent(BaseModel):
+    student_id: str
+    linked_at: str
+
+
+class MentorDashboardSummary(BaseModel):
+    managed_student_count: int
+    pending_grading_count: int
+    upcoming_session_count: int

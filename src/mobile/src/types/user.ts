@@ -4,12 +4,15 @@ export interface NotificationPreferences {
   program_updates: boolean;
 }
 
+export type UserRole = "student" | "parent" | "mentor" | "admin";
+
 /** Mirrors the `user` dict returned inside AuthResponse (src/backend/app/services/auth_service.py). */
 export interface AuthUser {
   id: string;
   email: string;
   full_name?: string;
   phone?: string;
+  role?: UserRole;
   notification_preferences?: NotificationPreferences;
   app_lock_enabled?: boolean;
   avatar_url?: string;

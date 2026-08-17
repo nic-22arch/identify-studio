@@ -22,7 +22,7 @@ interface AuthContextValue {
   isFirstLaunch: boolean;
   token: string | null;
   user: AuthUser | null;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<AuthUser>;
   register: (params: {
     email: string;
     password: string;
@@ -83,6 +83,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     async (email: string, password: string) => {
       const response = await authApi.login(email, password);
       await persistSession(response.access_token, response.user);
+      return response.user;
     },
     [persistSession],
   );

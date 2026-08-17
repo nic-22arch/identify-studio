@@ -20,3 +20,11 @@ class AdminUserResponse(BaseModel):
     email: str
     full_name: str | None = None
     role: Role | None = None
+
+
+class AdminDashboardSummary(BaseModel):
+    user_counts_by_role: dict[str, int]
+    total_sessions: int
+    upcoming_sessions: int
+    pending_quiz_grading: int
+    recent_signups: list[AdminUserResponse]

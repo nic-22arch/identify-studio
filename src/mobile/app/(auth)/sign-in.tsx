@@ -14,6 +14,7 @@ import { useAuth } from "../../src/hooks/useAuth";
 import { ApiError } from "../../src/api/client";
 import { forgotPassword } from "../../src/api/auth";
 import { colors, spacing, typography } from "../../src/theme/tokens";
+import { getHomeRouteForRole } from "../../src/utils/roleRouting";
 
 export default function SignIn() {
   const { login } = useAuth();
@@ -29,8 +30,8 @@ export default function SignIn() {
     setError(null);
     setLoading(true);
     try {
-      await login(email.trim(), password);
-      router.replace("/home");
+      const loggedInUser = await login(email.trim(), password);
+      router.replace(getHomeRouteForRole(loggedInUser.role));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
     } finally {

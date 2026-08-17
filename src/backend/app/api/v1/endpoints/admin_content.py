@@ -3,7 +3,12 @@ from fastapi import APIRouter, Depends, status
 from app.dependencies import CurrentUser, get_supabase_client, require_role
 from app.models.assessment import Question, QuestionRequest, QuestionUpdateRequest
 from app.models.auth import Role
-from app.models.mentor import CreateSessionRequest, MentorSession, UpdateSessionRequest
+from app.models.mentor import (
+    CreateSessionRequest,
+    MentorLinkRequest,
+    MentorSession,
+    UpdateSessionRequest,
+)
 from app.models.program_module import (
     Lesson,
     LessonRequest,
@@ -11,16 +16,27 @@ from app.models.program_module import (
     ProgramModule,
     ProgramModuleRequest,
 )
+from app.models.quiz import Quiz, QuizRequest, QuizUpdateRequest
 from app.models.skill import Skill, SkillRequest
 from app.services import (
     assessment_service,
     mentor_service,
     program_module_service,
+    quiz_service,
     skill_service,
 )
 from supabase import Client
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+
+
+@router.post("/mentor-links", status_code=status.HTTP_201_CREATED)
+def create_mentor_link(
+    body: MentorLinkRequest,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> dict:
+    return mentor_service.create_link(client, body.mentor_id, body.student_id)
 
 
 @router.post("/sessions", response_model=MentorSession, status_code=status.HTTP_201_CREATED)
@@ -186,3 +202,40 @@ def delete_skill(
     client: Client = Depends(get_supabase_client),
 ) -> None:
     skill_service.delete_skill(client, skill_id)
+
+
+@router.get("/quizzes", response_model=list[Quiz])
+def list_quizzes(
+    lesson_id: str | None = None,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> list[Quiz]:
+    return quiz_service.list_quizzes(client, lesson_id)
+
+
+@router.post("/quizzes", response_model=Quiz, status_code=status.HTTP_201_CREATED)
+def create_quiz(
+    body: QuizRequest,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> Quiz:
+    return quiz_service.create_quiz(client, body)
+
+
+@router.patch("/quizzes/{quiz_id}", response_model=Quiz)
+def update_quiz(
+    quiz_id: str,
+    body: QuizUpdateRequest,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> Quiz:
+    return quiz_service.update_quiz(client, quiz_id, body)
+
+
+@router.delete("/quizzes/{quiz_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_quiz(
+    quiz_id: str,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> None:
+    quiz_service.delete_quiz(client, quiz_id)

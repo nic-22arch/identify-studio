@@ -1,6 +1,6 @@
 {
   "name": "mobile",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/manrope": "^0.4.2",
@@ -46,7 +46,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "test": "jest",
-    "build:apk": "eas build -p android --profile preview",
+    "build:apk": "eas build -p android --profile preview --local --output ./build/identify-studio-engine.apk",
+    "build:apk:cloud": "eas build -p android --profile preview",
     "update:preview": "eas update --branch preview",
     "update:production": "eas update --branch production",
     "lint": "expo lint"

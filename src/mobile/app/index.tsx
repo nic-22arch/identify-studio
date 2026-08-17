@@ -8,11 +8,12 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-na
 import { SplashMark } from "../src/components/illustrations/SplashMark";
 import { useAuth } from "../src/hooks/useAuth";
 import { gradients } from "../src/theme/tokens";
+import { getHomeRouteForRole } from "../src/utils/roleRouting";
 
 const MIN_SPLASH_MS = 900;
 
 export default function Splash() {
-  const { isLoading, isFirstLaunch, token } = useAuth();
+  const { isLoading, isFirstLaunch, token, user } = useAuth();
   const mountedAt = useRef(0);
   const opacity = useSharedValue(0);
   const scale = useSharedValue(0.92);
@@ -31,7 +32,7 @@ export default function Splash() {
 
     const timer = setTimeout(() => {
       if (token) {
-        router.replace("/home");
+        router.replace(getHomeRouteForRole(user?.role));
       } else if (isFirstLaunch) {
         router.replace("/walkthrough");
       } else {
@@ -40,7 +41,7 @@ export default function Splash() {
     }, remaining);
 
     return () => clearTimeout(timer);
-  }, [isLoading, isFirstLaunch, token]);
+  }, [isLoading, isFirstLaunch, token, user]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
