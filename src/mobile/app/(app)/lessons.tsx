@@ -24,7 +24,7 @@ import { EmptyLessons } from "../../src/components/illustrations/EmptyLessons";
 import { colors, radii, shadows, spacing, typography } from "../../src/theme/tokens";
 
 const GROUP_ORDER: ProgramItemType[] = ["digital_lesson", "live_coaching", "physical_class"];
-const FILTERS: Array<{ key: ProgramItemType | "all"; label: string }> = [
+const FILTERS: { key: ProgramItemType | "all"; label: string }[] = [
   { key: "all", label: "All" },
   { key: "digital_lesson", label: "Digital Lesson" },
   { key: "live_coaching", label: "Live Coaching" },

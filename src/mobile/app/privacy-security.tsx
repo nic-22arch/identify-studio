@@ -117,12 +117,20 @@ export default function PrivacySecurity() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
 
-  useEffect(() => {
+  // Re-sync local state whenever the server-provided user changes, adjusted
+  // during render (React's recommended pattern) rather than in an effect,
+  // by tracking the previous value of the thing we're watching.
+  const [syncedUser, setSyncedUser] = useState(user);
+  if (user !== syncedUser) {
+    setSyncedUser(user);
     if (user) {
       setAppLock(Boolean(user.app_lock_enabled));
       setLoaded(true);
-      return;
     }
+  }
+
+  useEffect(() => {
+    if (user) return;
     AsyncStorage.getItem(APP_LOCK_KEY).then((raw) => {
       setAppLock(raw === "true");
       setLoaded(true);

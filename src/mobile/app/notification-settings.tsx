@@ -51,12 +51,20 @@ export default function NotificationSettings() {
   const [prefs, setPrefs] = useState<NotificationPreferences>(DEFAULT_PREFS);
   const [loaded, setLoaded] = useState(false);
 
-  useEffect(() => {
+  // Re-sync local state whenever the server-provided preferences change,
+  // adjusted during render (React's recommended pattern) rather than in an
+  // effect, by tracking the previous value of the thing we're watching.
+  const [syncedUserPrefs, setSyncedUserPrefs] = useState(user?.notification_preferences);
+  if (user?.notification_preferences !== syncedUserPrefs) {
+    setSyncedUserPrefs(user?.notification_preferences);
     if (user?.notification_preferences) {
       setPrefs({ ...DEFAULT_PREFS, ...user.notification_preferences });
       setLoaded(true);
-      return;
     }
+  }
+
+  useEffect(() => {
+    if (user?.notification_preferences) return;
     AsyncStorage.getItem(PREFS_KEY).then((raw) => {
       if (raw) setPrefs({ ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<NotificationPreferences>) });
       setLoaded(true);

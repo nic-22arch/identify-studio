@@ -18,11 +18,14 @@ export function AppLockGate({ children }: PropsWithChildren) {
   const [initialized, setInitialized] = useState(false);
   const [authenticating, setAuthenticating] = useState(false);
 
-  useEffect(() => {
-    if (!user || initialized) return;
-    setLocked(appLockEnabled);
+  // Adjust state during render rather than in an effect (React's recommended
+  // pattern for "initialize once a prop first becomes available") — this
+  // still only fires once, but doesn't cause the extra unlocked frame an
+  // effect-based version would render before the effect runs.
+  if (user && !initialized) {
     setInitialized(true);
-  }, [user, appLockEnabled, initialized]);
+    setLocked(appLockEnabled);
+  }
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextState) => {
@@ -52,7 +55,7 @@ export function AppLockGate({ children }: PropsWithChildren) {
           <Ionicons name="lock-closed" size={28} color={colors.textInverse} />
         </View>
         <Text style={styles.title}>IDENTIFYHub is locked</Text>
-        <Text style={styles.subtitle}>Verify it's you to continue</Text>
+        <Text style={styles.subtitle}>Verify it&apos;s you to continue</Text>
         <PrimaryButton
           label="Unlock"
           onPress={unlock}
