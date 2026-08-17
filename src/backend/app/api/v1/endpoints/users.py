@@ -6,7 +6,11 @@ from app.dependencies import (
     get_supabase_client,
 )
 from app.models.auth import MessageResponse
-from app.models.user import ChangePasswordRequest, ResendConsentRequest, UpdateProfileRequest
+from app.models.user import (
+    ChangePasswordRequest,
+    ResendConsentRequest,
+    UpdateProfileRequest,
+)
 from app.services import user_service
 from supabase import Client
 
