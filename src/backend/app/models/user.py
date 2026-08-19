@@ -12,6 +12,7 @@ class UpdateProfileRequest(BaseModel):
     phone: str | None = None
     notification_preferences: NotificationPreferences | None = None
     app_lock_enabled: bool | None = None
+    expo_push_token: str | None = None
 
 
 class ChangePasswordRequest(BaseModel):

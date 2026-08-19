@@ -71,3 +71,10 @@ def deactivate_user(admin_client: Client, user_id: str) -> None:
         admin_client.auth.admin.update_user_by_id(user_id, {"ban_duration": "876000h"})
     except Exception as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+def reactivate_user(admin_client: Client, user_id: str) -> None:
+    try:
+        admin_client.auth.admin.update_user_by_id(user_id, {"ban_duration": "0s"})
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

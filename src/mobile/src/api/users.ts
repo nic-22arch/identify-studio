@@ -6,6 +6,10 @@ export interface ProfilePatch {
   phone?: string;
   notification_preferences?: NotificationPreferences;
   app_lock_enabled?: boolean;
+  /** Expo push token for this device. See docs/03-architecture.md ADR-012 — the
+   * mobile-side permission/registration flow (expo-notifications) isn't wired up
+   * yet; this field exists so the backend can be called once it is. */
+  expo_push_token?: string;
 }
 
 export async function getProfile(token: string): Promise<AuthUser> {

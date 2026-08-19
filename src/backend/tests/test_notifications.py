@@ -47,10 +47,11 @@ def test_notify_writes_an_in_app_row(fake_supabase_client, db):
     assert row["created_at"]
 
 
-def test_notify_delivery_placeholders_are_no_ops(fake_supabase_client, db):
-    """Push/email are unimplemented pending provider selection (ADR-012)."""
+def test_notify_delivery_degrades_gracefully_without_a_real_admin_client(fake_supabase_client, db):
+    """Called directly (not through the `client`/TestClient fixture, so
+    `app.dependencies.get_supabase_admin_client` isn't patched to the fake): push/email
+    delivery can't look up the recipient's contact info and must silently no-op rather
+    than raise, since the in-app write above is the part every UI actually reads."""
     notification_service.notify(fake_supabase_client, "user-1", "session_reminder", "Reminder")
 
-    assert notification_service._send_push_placeholder("user-1", "e", "m") is None
-    assert notification_service._send_email_placeholder("user-1", "e", "m") is None
     assert len(db.rows("notifications")) == 1

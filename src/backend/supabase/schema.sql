@@ -86,7 +86,9 @@ create table if not exists mentor_sessions (
     student_id uuid not null references auth.users (id),
     scheduled_at timestamptz not null,
     venue text,
-    status text not null default 'scheduled' check (status in ('scheduled', 'completed', 'cancelled'))
+    duration_minutes integer not null default 60,
+    status text not null default 'scheduled' check (status in ('scheduled', 'completed', 'cancelled')),
+    reminder_sent_at timestamptz
 );
 
 create table if not exists session_notes (

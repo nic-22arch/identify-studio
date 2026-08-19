@@ -27,7 +27,12 @@ TABLE_DEFAULTS: dict[str, dict] = {
     "assessment_attempts": {"status": "in_progress", "completed_at": None},
     "enrollment_modules": {"status": "not_started"},
     "enrollment_lessons": {"status": "not_started"},
-    "mentor_sessions": {"status": "scheduled", "venue": None},
+    "mentor_sessions": {
+        "status": "scheduled",
+        "venue": None,
+        "duration_minutes": 60,
+        "reminder_sent_at": None,
+    },
     "program_modules": {"pathway": None},
     "lessons": {"content_url": None, "order_index": 0},
     "skills": {"pathway": None, "skill_type": None, "order_index": 0},
@@ -514,6 +519,7 @@ class Seeder:
         scheduled_at: str = "2026-08-10T10:00:00+00:00",
         venue: str | None = "Room A",
         status: str = "scheduled",
+        duration_minutes: int = 60,
     ) -> dict:
         return self.db.insert(
             "mentor_sessions",
@@ -523,6 +529,7 @@ class Seeder:
                 "scheduled_at": scheduled_at,
                 "venue": venue,
                 "status": status,
+                "duration_minutes": duration_minutes,
             },
         )[0]
 
@@ -599,9 +606,15 @@ def fake_supabase_client(db: FakeDatabase) -> FakeSupabaseClient:
 
 
 @pytest.fixture
-def client(fake_supabase_client: FakeSupabaseClient):
+def client(fake_supabase_client: FakeSupabaseClient, monkeypatch):
     app.dependency_overrides[get_supabase_client] = lambda: fake_supabase_client
     app.dependency_overrides[get_supabase_admin_client] = lambda: fake_supabase_client
+    # notification_service builds an admin client directly (not via FastAPI's
+    # Depends, since notify() isn't request-scoped) — patch the same accessor
+    # at the module level so it also resolves to the fake client in tests.
+    monkeypatch.setattr(
+        "app.dependencies.get_supabase_admin_client", lambda: fake_supabase_client
+    )
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

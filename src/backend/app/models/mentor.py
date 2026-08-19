@@ -15,11 +15,13 @@ class CreateSessionRequest(BaseModel):
     student_id: str
     scheduled_at: datetime
     venue: str | None = None
+    duration_minutes: int = 60
 
 
 class UpdateSessionRequest(BaseModel):
     scheduled_at: datetime | None = None
     venue: str | None = None
+    duration_minutes: int | None = None
 
 
 class MentorSession(BaseModel):
@@ -28,6 +30,7 @@ class MentorSession(BaseModel):
     student_id: str
     scheduled_at: datetime
     venue: str | None = None
+    duration_minutes: int = 60
     status: SessionStatus
 
 

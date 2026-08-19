@@ -51,6 +51,16 @@ class QuestionUpdateRequest(BaseModel):
     options: list[QuestionOption] | None = None
 
 
+class QuestionImportRowError(BaseModel):
+    row: int
+    message: str
+
+
+class QuestionImportResult(BaseModel):
+    created: int
+    errors: list[QuestionImportRowError]
+
+
 class AnswerSubmission(BaseModel):
     question_id: str
     response_value: float | None = Field(

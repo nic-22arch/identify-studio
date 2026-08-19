@@ -1,7 +1,18 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
-from app.dependencies import CurrentUser, get_supabase_client, require_role
-from app.models.assessment import Question, QuestionRequest, QuestionUpdateRequest
+from app.dependencies import (
+    CurrentUser,
+    get_supabase_admin_client,
+    get_supabase_client,
+    require_role,
+)
+from app.models.assessment import (
+    Question,
+    QuestionImportResult,
+    QuestionImportRowError,
+    QuestionRequest,
+    QuestionUpdateRequest,
+)
 from app.models.auth import Role
 from app.models.mentor import (
     CreateSessionRequest,
@@ -9,6 +20,7 @@ from app.models.mentor import (
     MentorSession,
     UpdateSessionRequest,
 )
+from app.models.notification import SessionReminderJobResult
 from app.models.program_module import (
     Lesson,
     LessonRequest,
@@ -21,7 +33,9 @@ from app.models.skill import Skill, SkillRequest
 from app.services import (
     assessment_service,
     mentor_service,
+    notification_service,
     program_module_service,
+    question_import_service,
     quiz_service,
     skill_service,
 )
@@ -75,6 +89,25 @@ def create_question(
 ) -> Question:
     return assessment_service.create_question(
         client, body.text, body.question_type, body.pathway_weights, body.options
+    )
+
+
+@router.post(
+    "/questions/import", response_model=QuestionImportResult, status_code=status.HTTP_201_CREATED
+)
+async def import_questions(
+    file: UploadFile = File(...),
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> QuestionImportResult:
+    contents = await file.read()
+    try:
+        result = question_import_service.import_questions_from_docx(client, contents)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return QuestionImportResult(
+        created=result.created,
+        errors=[QuestionImportRowError(row=e.row, message=e.message) for e in result.errors],
     )
 
 
@@ -239,3 +272,14 @@ def delete_quiz(
     client: Client = Depends(get_supabase_client),
 ) -> None:
     quiz_service.delete_quiz(client, quiz_id)
+
+
+@router.post("/jobs/session-reminders", response_model=SessionReminderJobResult)
+def run_session_reminder_job(
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    admin_client: Client = Depends(get_supabase_admin_client),
+) -> SessionReminderJobResult:
+    """Meant to be hit periodically by an external scheduler (e.g. Vercel Cron)
+    rather than a user — see ADR-012. Idempotent: a session is only reminded once."""
+    reminders_sent = notification_service.send_upcoming_session_reminders(admin_client)
+    return SessionReminderJobResult(reminders_sent=reminders_sent)

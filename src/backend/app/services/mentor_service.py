@@ -14,7 +14,7 @@ from app.models.mentor import (
 from app.services import notification_service, quiz_service
 from supabase import Client
 
-SESSION_DURATION_MINUTES = 60
+SESSION_DURATION_MINUTES = 60  # default duration for sessions that don't specify one
 
 
 def find_overlap(
@@ -22,10 +22,11 @@ def find_overlap(
     mentor_id: str,
     venue: str | None,
     scheduled_at: datetime,
+    duration_minutes: int = SESSION_DURATION_MINUTES,
 ) -> MentorSession | None:
     """Pure conflict check for US-008: prevent double-booking a mentor or venue."""
     window_start = scheduled_at
-    window_end = scheduled_at + timedelta(minutes=SESSION_DURATION_MINUTES)
+    window_end = scheduled_at + timedelta(minutes=duration_minutes)
 
     for session in existing_sessions:
         if session.status == SessionStatus.CANCELLED:
@@ -36,7 +37,7 @@ def find_overlap(
             continue
 
         existing_start = session.scheduled_at
-        existing_end = existing_start + timedelta(minutes=SESSION_DURATION_MINUTES)
+        existing_end = existing_start + timedelta(minutes=session.duration_minutes)
         if window_start < existing_end and existing_start < window_end:
             return session
 
@@ -52,7 +53,9 @@ def create_session(client: Client, body: CreateSessionRequest) -> MentorSession:
     existing_response = client.table("mentor_sessions").select("*").execute()
     existing_sessions = [MentorSession(**row) for row in existing_response.data]
 
-    conflict = find_overlap(existing_sessions, body.mentor_id, body.venue, body.scheduled_at)
+    conflict = find_overlap(
+        existing_sessions, body.mentor_id, body.venue, body.scheduled_at, body.duration_minutes
+    )
     if conflict is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -67,6 +70,7 @@ def create_session(client: Client, body: CreateSessionRequest) -> MentorSession:
                 "student_id": body.student_id,
                 "scheduled_at": body.scheduled_at.isoformat(),
                 "venue": body.venue,
+                "duration_minutes": body.duration_minutes,
             }
         )
         .execute()
@@ -88,11 +92,14 @@ def update_session(
     updates: dict = {}
     new_scheduled_at = body.scheduled_at or datetime.fromisoformat(session["scheduled_at"])
     new_venue = body.venue if body.venue is not None else session["venue"]
+    new_duration = (
+        body.duration_minutes if body.duration_minutes is not None else session["duration_minutes"]
+    )
 
-    if body.scheduled_at is not None or body.venue is not None:
+    if body.scheduled_at is not None or body.venue is not None or body.duration_minutes is not None:
         all_sessions_response = client.table("mentor_sessions").select("*").execute()
         others = [MentorSession(**row) for row in all_sessions_response.data if row["id"] != session_id]
-        conflict = find_overlap(others, session["mentor_id"], new_venue, new_scheduled_at)
+        conflict = find_overlap(others, session["mentor_id"], new_venue, new_scheduled_at, new_duration)
         if conflict is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -102,6 +109,8 @@ def update_session(
             updates["scheduled_at"] = body.scheduled_at.isoformat()
         if body.venue is not None:
             updates["venue"] = body.venue
+        if body.duration_minutes is not None:
+            updates["duration_minutes"] = body.duration_minutes
 
     if not updates:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No fields to update.")
