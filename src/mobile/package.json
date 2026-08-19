@@ -5,6 +5,7 @@
   "dependencies": {
     "@expo-google-fonts/manrope": "^0.4.2",
     "@expo/vector-icons": "^15.0.2",
+    "@lottiefiles/dotlottie-react": "^0.13.5",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/datetimepicker": "9.1.0",
     "babel-preset-expo": "~57.0.0",
@@ -20,8 +21,10 @@
     "expo-print": "~57.0.1",
     "expo-router": "~57.0.11",
     "expo-sharing": "~57.0.11",
+    "expo-splash-screen": "~57.0.7",
     "expo-status-bar": "~57.0.1",
     "expo-updates": "~57.0.12",
+    "lottie-react-native": "~7.3.8",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.2",
