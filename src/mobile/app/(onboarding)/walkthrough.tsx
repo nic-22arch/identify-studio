@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useRef, useState, type ComponentType } from "react";
+import LottieView, { type AnimationObject } from "lottie-react-native";
+import { useRef, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -25,14 +26,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PrimaryButton } from "../../src/components/PrimaryButton";
 import { ProgressBar } from "../../src/components/ProgressBar";
-import { OnboardingDiscover } from "../../src/components/illustrations/OnboardingDiscover";
-import { OnboardingGrowth } from "../../src/components/illustrations/OnboardingGrowth";
-import { OnboardingProgram } from "../../src/components/illustrations/OnboardingProgram";
 import { useAuth } from "../../src/hooks/useAuth";
 import { colors, typography } from "../../src/theme/tokens";
 
 interface Slide {
-  Illustration: ComponentType<{ size?: number }>;
+  animation: AnimationObject;
   headlinePrefix: string;
   headlineAccent: string;
   subtext: string;
@@ -40,21 +38,21 @@ interface Slide {
 
 const SLIDES: Slide[] = [
   {
-    Illustration: OnboardingDiscover,
+    animation: require("../../assets/animations/onboarding-study.json"),
     headlinePrefix: "Discover your ",
     headlineAccent: "pathway",
     subtext:
       "Take the IDENTIFY Assessment to see your strengths across SMET, Music & Creative Arts, Movement, and Academic Excellence.",
   },
   {
-    Illustration: OnboardingProgram,
+    animation: require("../../assets/animations/onboarding-mentor.json"),
     headlinePrefix: "Get a personalized ",
     headlineAccent: "program",
     subtext:
       "Digital lessons, live mentor coaching, and physical classes built around your results.",
   },
   {
-    Illustration: OnboardingGrowth,
+    animation: require("../../assets/animations/onboarding-student.json"),
     headlinePrefix: "Track your ",
     headlineAccent: "growth",
     subtext: "Watch your progress, sessions, and pathway scores develop over time.",
@@ -108,7 +106,12 @@ export default function Walkthrough() {
         >
           {SLIDES.map((slide) => (
             <View key={slide.headlineAccent} style={[styles.slide, { width }]}>
-              <slide.Illustration size={240} />
+              <LottieView
+                source={slide.animation}
+                autoPlay={!reducedMotion}
+                loop={!reducedMotion}
+                style={styles.animation}
+              />
               <Text style={styles.headline}>
                 {slide.headlinePrefix}
                 <Text style={styles.headlineAccent}>{slide.headlineAccent}</Text>
@@ -198,6 +201,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 32,
+  },
+  animation: {
+    width: 240,
+    height: 240,
   },
   headline: {
     ...typography.h1,
