@@ -7,3 +7,7 @@ class Notification(BaseModel):
     message: str
     created_at: str
     read_at: str | None = None
+
+
+class SessionReminderJobResult(BaseModel):
+    reminders_sent: int

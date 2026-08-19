@@ -120,6 +120,33 @@ def test_admin_deactivating_unknown_user_returns_404(client, admin):
     assert response.status_code == 404
 
 
+def test_admin_reactivates_a_deactivated_user(client, fake_supabase_client, admin, student):
+    client.post(f"/api/v1/admin/users/{student.id}/deactivate", headers=admin.headers)
+
+    response = client.post(
+        f"/api/v1/admin/users/{student.id}/reactivate", headers=admin.headers
+    )
+
+    assert response.status_code == 204
+    assert fake_supabase_client.auth.users_by_id[student.id]["ban_duration"] == "0s"
+
+
+def test_admin_reactivating_unknown_user_returns_404(client, admin):
+    response = client.post(
+        "/api/v1/admin/users/does-not-exist/reactivate", headers=admin.headers
+    )
+
+    assert response.status_code == 404
+
+
+def test_non_admin_cannot_reactivate_users(client, parent, student):
+    response = client.post(
+        f"/api/v1/admin/users/{student.id}/reactivate", headers=parent.headers
+    )
+
+    assert response.status_code == 403
+
+
 def test_non_admin_cannot_create_users(client, mentor):
     response = client.post(
         "/api/v1/admin/users",

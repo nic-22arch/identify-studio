@@ -48,3 +48,12 @@ def deactivate_user(
     admin_client: Client = Depends(get_supabase_admin_client),
 ) -> None:
     admin_user_service.deactivate_user(admin_client, user_id)
+
+
+@router.post("/{user_id}/reactivate", status_code=status.HTTP_204_NO_CONTENT)
+def reactivate_user(
+    user_id: str,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    admin_client: Client = Depends(get_supabase_admin_client),
+) -> None:
+    admin_user_service.reactivate_user(admin_client, user_id)

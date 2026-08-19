@@ -1,14 +1,13 @@
-def _create_session(client, admin, mentor, student, scheduled_at, venue="Room A"):
-    return client.post(
-        "/api/v1/admin/sessions",
-        json={
-            "mentor_id": mentor.id,
-            "student_id": student.id,
-            "scheduled_at": scheduled_at,
-            "venue": venue,
-        },
-        headers=admin.headers,
-    )
+def _create_session(client, admin, mentor, student, scheduled_at, venue="Room A", duration_minutes=None):
+    payload = {
+        "mentor_id": mentor.id,
+        "student_id": student.id,
+        "scheduled_at": scheduled_at,
+        "venue": venue,
+    }
+    if duration_minutes is not None:
+        payload["duration_minutes"] = duration_minutes
+    return client.post("/api/v1/admin/sessions", json=payload, headers=admin.headers)
 
 
 def test_admin_schedules_a_session(client, db, admin, mentor, student):
@@ -55,6 +54,36 @@ def test_non_overlapping_sessions_are_allowed(client, db, admin, mentor, student
 
     assert response.status_code == 201
     assert len(db.rows("mentor_sessions")) == 2
+
+
+def test_session_defaults_to_60_minute_duration(client, admin, mentor, student):
+    response = _create_session(client, admin, mentor, student, "2026-08-10T10:00:00+00:00")
+
+    assert response.json()["duration_minutes"] == 60
+
+
+def test_a_longer_session_blocks_a_booking_that_a_60_minute_one_would_not(
+    client, admin, mentor, student
+):
+    _create_session(
+        client, admin, mentor, student, "2026-08-10T10:00:00+00:00", duration_minutes=90
+    )
+
+    response = _create_session(client, admin, mentor, student, "2026-08-10T11:01:00+00:00")
+
+    assert response.status_code == 409
+
+
+def test_a_shorter_session_does_not_block_booking_the_old_fixed_60_minute_window_would_have(
+    client, admin, mentor, student
+):
+    _create_session(
+        client, admin, mentor, student, "2026-08-10T10:00:00+00:00", duration_minutes=30
+    )
+
+    response = _create_session(client, admin, mentor, student, "2026-08-10T10:30:00+00:00")
+
+    assert response.status_code == 201
 
 
 def test_cancelled_sessions_do_not_block_rebooking(client, admin, mentor, student, seed):
