@@ -23,19 +23,6 @@ import { TextField } from "../../src/components/TextField";
 import { useAuth } from "../../src/hooks/useAuth";
 import { colors, radii, spacing, typography } from "../../src/theme/tokens";
 
-const MIN_AGE = 12;
-const MAX_AGE = 18;
-
-function calculateAge(dob: Date): number {
-  const today = new Date();
-  let age = today.getFullYear() - dob.getFullYear();
-  const monthDiff = today.getMonth() - dob.getMonth();
-  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
-    age -= 1;
-  }
-  return age;
-}
-
 function formatDate(date: Date): string {
   return date.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
 }
@@ -75,11 +62,6 @@ export default function SignUp() {
 
     if (!dob) {
       setError("Please select your date of birth.");
-      return;
-    }
-    const age = calculateAge(dob);
-    if (age < MIN_AGE || age > MAX_AGE) {
-      setError(`Identify Studio Engine is built for students aged ${MIN_AGE} to ${MAX_AGE}.`);
       return;
     }
     if (!parentConsent) {
