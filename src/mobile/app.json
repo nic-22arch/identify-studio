@@ -13,7 +13,7 @@
       "bundleIdentifier": "com.cachecrew.identifystudioengine"
     },
     "android": {
-      "versionCode": 1,
+      "versionCode": 8,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -56,6 +56,9 @@
     },
     "runtimeVersion": {
       "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/97235016-af1a-4734-ba51-b79edd3c45b6"
     },
     "extra": {
       "router": {},
