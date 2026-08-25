@@ -13,6 +13,7 @@ class UpdateProfileRequest(BaseModel):
     notification_preferences: NotificationPreferences | None = None
     app_lock_enabled: bool | None = None
     expo_push_token: str | None = None
+    proceeding_to_shs: bool | None = None
 
 
 class ChangePasswordRequest(BaseModel):

@@ -29,6 +29,11 @@ from app.models.program_module import (
     ProgramModuleRequest,
 )
 from app.models.quiz import Quiz, QuizRequest, QuizUpdateRequest
+from app.models.shs_assessment import (
+    SHSQuestion,
+    SHSQuestionRequest,
+    SHSQuestionUpdateRequest,
+)
 from app.models.skill import Skill, SkillRequest
 from app.services import (
     assessment_service,
@@ -37,6 +42,7 @@ from app.services import (
     program_module_service,
     question_import_service,
     quiz_service,
+    shs_assessment_service,
     skill_service,
 )
 from supabase import Client
@@ -120,6 +126,29 @@ def update_question(
 ) -> Question:
     return assessment_service.update_question(
         client, question_id, body.text, body.question_type, body.pathway_weights, body.options
+    )
+
+
+@router.post("/shs-questions", response_model=SHSQuestion, status_code=status.HTTP_201_CREATED)
+def create_shs_question(
+    body: SHSQuestionRequest,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> SHSQuestion:
+    return shs_assessment_service.create_question(
+        client, body.text, body.question_type, body.track_weights, body.options
+    )
+
+
+@router.patch("/shs-questions/{question_id}", response_model=SHSQuestion)
+def update_shs_question(
+    question_id: str,
+    body: SHSQuestionUpdateRequest,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> SHSQuestion:
+    return shs_assessment_service.update_question(
+        client, question_id, body.text, body.question_type, body.track_weights, body.options
     )
 
 

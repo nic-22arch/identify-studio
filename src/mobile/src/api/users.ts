@@ -10,6 +10,8 @@ export interface ProfilePatch {
    * mobile-side permission/registration flow (expo-notifications) isn't wired up
    * yet; this field exists so the backend can be called once it is. */
   expo_push_token?: string;
+  /** Gates the SHS Course Pathway assessment CTA on the home screen (#75). */
+  proceeding_to_shs?: boolean;
 }
 
 export async function getProfile(token: string): Promise<AuthUser> {

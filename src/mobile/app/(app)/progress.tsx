@@ -22,19 +22,25 @@ import { ProgressBar } from "../../src/components/ProgressBar";
 import { SectionHeader } from "../../src/components/SectionHeader";
 import { Skeleton } from "../../src/components/Skeleton";
 import { EmptyProgress } from "../../src/components/illustrations/EmptyProgress";
+import { useAuth } from "../../src/hooks/useAuth";
 import { useCountUp } from "../../src/hooks/useCountUp";
 import { colors, radii, shadows, spacing, typography } from "../../src/theme/tokens";
 import type { AssessmentResult } from "../../src/types/pathway";
 
 export default function Progress() {
+  const { token } = useAuth();
   const [loading, setLoading] = useState(true);
   const [result, setResult] = useState<AssessmentResult | null>(null);
   const [program, setProgram] = useState<ProgramItem[]>([]);
 
   useEffect(() => {
+    if (!token) return;
     let cancelled = false;
     (async () => {
-      const [resultData, programData] = await Promise.all([getMyLatestResult(), getMyProgram()]);
+      const [resultData, programData] = await Promise.all([
+        getMyLatestResult(token),
+        getMyProgram(),
+      ]);
       if (cancelled) return;
       setResult(resultData);
       setProgram(programData);
@@ -43,7 +49,7 @@ export default function Progress() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [token]);
 
   const hasData = Boolean(result) || program.length > 0;
 
