@@ -1,0 +1,19 @@
+import type { AuthUser } from "../types/mentor";
+import { apiRequest } from "./client";
+
+interface AuthResponse {
+  access_token: string;
+  token_type: string;
+  user: AuthUser;
+}
+
+export async function login(email: string, password: string): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>("/auth/login", {
+    method: "POST",
+    body: { email, password },
+  });
+}
+
+export async function logout(token: string): Promise<void> {
+  await apiRequest<void>("/auth/logout", { method: "POST", token });
+}
