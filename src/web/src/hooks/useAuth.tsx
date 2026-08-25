@@ -9,14 +9,17 @@ import {
 
 import * as authApi from "../api/auth";
 import { ApiError } from "../api/client";
-import type { AuthUser } from "../types/mentor";
+import type { AuthUser } from "../types/auth";
 
-const TOKEN_KEY = "identify-studio-engine:mentor-web:token";
-const USER_KEY = "identify-studio-engine:mentor-web:user";
+const TOKEN_KEY = "identify-studio-engine:web:token";
+const USER_KEY = "identify-studio-engine:web:user";
+
+const ALLOWED_ROLES = new Set(["mentor", "admin"]);
 
 interface AuthContextValue {
   token: string | null;
   user: AuthUser | null;
+  role: string | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -34,8 +37,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const login = useCallback(async (email: string, password: string) => {
     const response = await authApi.login(email, password);
-    if (response.user.user_metadata?.role !== "mentor") {
-      throw new ApiError(403, "This dashboard is for mentor accounts only.");
+    const role = response.user.user_metadata?.role;
+    if (!role || !ALLOWED_ROLES.has(role)) {
+      throw new ApiError(403, "This dashboard is for mentor and admin accounts only.");
     }
     localStorage.setItem(TOKEN_KEY, response.access_token);
     localStorage.setItem(USER_KEY, JSON.stringify(response.user));
@@ -54,7 +58,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [token]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ token, user, login, logout }),
+    () => ({ token, user, role: user?.user_metadata?.role ?? null, login, logout }),
     [token, user, login, logout],
   );
 

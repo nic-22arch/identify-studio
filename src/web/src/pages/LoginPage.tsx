@@ -30,7 +30,7 @@ export function LoginPage() {
   return (
     <div className="login-page">
       <form className="login-card" onSubmit={handleSubmit}>
-        <div className="login-brand">Mentor Dashboard</div>
+        <div className="login-brand">Staff Dashboard</div>
         <div className="login-subtitle">Identify Studio Engine</div>
 
         <div className="form-field">

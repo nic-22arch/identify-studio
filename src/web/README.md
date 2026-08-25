@@ -1,11 +1,15 @@
 # Identify Studio Engine — Web Dashboard
 
 React (Vite + TypeScript) web client for roles the mobile app doesn't serve —
-currently just the **mentor** dashboard (managed students, sessions, quiz
-grading), per `docs/03-architecture.md`'s original client split (mentor/admin
-on web, student/parent on the Expo mobile app). Talks to the same FastAPI
-backend as `src/mobile/` (`src/backend/`) — no new endpoints were added for
-this.
+the **mentor** dashboard (managed students, sessions, quiz grading) and the
+**admin** dashboard (users, sessions, program modules/lessons, skills,
+quizzes, assessment questions), per `docs/03-architecture.md`'s original
+client split (mentor/admin on web, student/parent on the Expo mobile app).
+Parent still has no web client. Talks to the same FastAPI backend as
+`src/mobile/` (`src/backend/`) — no new endpoints were added for this.
+
+The dashboard shown depends on the logged-in account's role (`mentor` or
+`admin`); any other role is rejected at login.
 
 ## Run locally
 
@@ -16,9 +20,15 @@ cp .env.example .env   # point VITE_API_URL at your backend if not localhost:800
 npm run dev
 ```
 
-Requires the backend running (`make run` from repo root) with a mentor
-account to log in as (mentor accounts are created by an admin via
+Requires the backend running (`make run` from repo root) with a mentor or
+admin account to log in as (both are created by an existing admin via
 `POST /admin/users`, not self-registration — see ADR-007).
+
+## Known limitation
+
+There's no `GET /admin/sessions` endpoint to list existing sessions, so the
+admin Sessions page can schedule new ones but can only edit/cancel an
+existing one by pasting its id.
 
 ## Scripts
 
