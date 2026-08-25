@@ -1,4 +1,4 @@
-import type { AuthUser } from "../types/mentor";
+import type { AuthUser } from "../types/auth";
 import { apiRequest } from "./client";
 
 interface AuthResponse {

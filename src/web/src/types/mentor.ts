@@ -1,13 +1,3 @@
-export interface AuthUser {
-  id: string;
-  email?: string;
-  user_metadata?: {
-    full_name?: string;
-    role?: string;
-  };
-  [key: string]: unknown;
-}
-
 export interface ManagedStudent {
   student_id: string;
   linked_at: string;

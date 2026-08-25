@@ -2,16 +2,27 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../hooks/useAuth";
 
-const NAV_ITEMS = [
+const MENTOR_NAV_ITEMS = [
   { to: "/", label: "Dashboard", end: true },
   { to: "/students", label: "Students" },
   { to: "/sessions", label: "Sessions" },
   { to: "/grading", label: "Grading" },
 ];
 
+const ADMIN_NAV_ITEMS = [
+  { to: "/admin", label: "Dashboard", end: true },
+  { to: "/admin/users", label: "Users" },
+  { to: "/admin/sessions", label: "Sessions" },
+  { to: "/admin/modules", label: "Modules & Lessons" },
+  { to: "/admin/skills", label: "Skills" },
+  { to: "/admin/quizzes", label: "Quizzes" },
+  { to: "/admin/questions", label: "Questions" },
+];
+
 export function Layout() {
-  const { user, logout } = useAuth();
+  const { user, role, logout } = useAuth();
   const navigate = useNavigate();
+  const navItems = role === "admin" ? ADMIN_NAV_ITEMS : MENTOR_NAV_ITEMS;
 
   const handleLogout = async () => {
     await logout();
@@ -23,7 +34,7 @@ export function Layout() {
       <aside className="sidebar">
         <div className="sidebar-brand">Identify Studio Engine</div>
         <nav className="sidebar-nav">
-          {NAV_ITEMS.map((item) => (
+          {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
