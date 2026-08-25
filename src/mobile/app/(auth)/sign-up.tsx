@@ -1,16 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { router } from "expo-router";
-import { useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { useRef, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiError } from "../../src/api/client";
@@ -21,6 +13,7 @@ import { PrimaryButton } from "../../src/components/PrimaryButton";
 import { ScreenBackground } from "../../src/components/ScreenBackground";
 import { TextField } from "../../src/components/TextField";
 import { useAuth } from "../../src/hooks/useAuth";
+import { useKeyboardAwareScroll } from "../../src/hooks/useKeyboardAwareScroll";
 import { colors, radii, spacing, typography } from "../../src/theme/tokens";
 
 function formatDate(date: Date): string {
@@ -29,6 +22,14 @@ function formatDate(date: Date): string {
 
 export default function SignUp() {
   const { register } = useAuth();
+  const { scrollViewRef, scrollToField } = useKeyboardAwareScroll();
+
+  const firstNameRef = useRef<TextInput>(null);
+  const lastNameRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
+  const phoneRef = useRef<TextInput>(null);
+  const parentEmailRef = useRef<TextInput>(null);
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -75,6 +76,7 @@ export default function SignUp() {
         email: email.trim(),
         password,
         fullName: `${firstName.trim()} ${lastName.trim()}`.trim(),
+        role: "student",
         parentEmail: parentEmail.trim(),
         parentalConsent: parentConsent,
       });
@@ -107,53 +109,61 @@ export default function SignUp() {
           <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
         </Pressable>
 
-        <KeyboardAvoidingView
+        <ScrollView
+          ref={scrollViewRef}
           style={styles.fill}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          automaticallyAdjustKeyboardInsets
+          contentInsetAdjustmentBehavior="automatic"
         >
-          <ScrollView
-            contentContainerStyle={styles.scroll}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
             <View style={styles.logoWrap}>
               <Logo />
             </View>
 
-            <Text style={styles.title}>Create an account</Text>
+            <Text style={styles.title}>Create a student account</Text>
 
             <View style={styles.row}>
               <TextField
+                ref={firstNameRef}
                 placeholder="First name"
                 icon="person-outline"
                 value={firstName}
                 onChangeText={setFirstName}
                 autoCapitalize="words"
                 style={styles.half}
+                onFocus={() => scrollToField(firstNameRef)}
               />
               <TextField
+                ref={lastNameRef}
                 placeholder="Last name"
                 icon="person-outline"
                 value={lastName}
                 onChangeText={setLastName}
                 autoCapitalize="words"
                 style={styles.half}
+                onFocus={() => scrollToField(lastNameRef)}
               />
             </View>
 
             <TextField
+              ref={emailRef}
               placeholder="Email"
               icon="mail-outline"
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
+              onFocus={() => scrollToField(emailRef)}
             />
             <TextField
+              ref={passwordRef}
               placeholder="Password (min. 8 characters)"
               icon="lock-closed-outline"
               value={password}
               onChangeText={setPassword}
               secureTextEntry
+              onFocus={() => scrollToField(passwordRef)}
             />
 
             <Pressable style={styles.dateField} onPress={() => setShowDatePicker(true)}>
@@ -175,20 +185,24 @@ export default function SignUp() {
             ) : null}
 
             <TextField
+              ref={phoneRef}
               placeholder="Phone number (optional)"
               icon="call-outline"
               value={phone}
               onChangeText={setPhone}
               keyboardType="phone-pad"
+              onFocus={() => scrollToField(phoneRef)}
             />
 
             <Text style={styles.sectionLabel}>Parent / Guardian</Text>
             <TextField
+              ref={parentEmailRef}
               placeholder="Parent/guardian email"
               icon="mail-outline"
               value={parentEmail}
               onChangeText={setParentEmail}
               keyboardType="email-address"
+              onFocus={() => scrollToField(parentEmailRef)}
             />
 
             <View style={styles.consentRow}>
@@ -227,8 +241,7 @@ export default function SignUp() {
                 <Text style={styles.link}>Sign In</Text>
               </Pressable>
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+        </ScrollView>
       </SafeAreaView>
     </ScreenBackground>
   );
@@ -251,7 +264,7 @@ const styles = StyleSheet.create({
   scroll: {
     paddingHorizontal: 24,
     paddingTop: spacing.md,
-    paddingBottom: 40,
+    paddingBottom: 120,
   },
   logoWrap: {
     alignSelf: "center",

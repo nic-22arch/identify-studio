@@ -85,7 +85,7 @@ export default function Walkthrough() {
 
   const finish = async () => {
     await completeOnboarding();
-    router.replace("/sign-up");
+    router.replace("/sign-up-role");
   };
 
   return (

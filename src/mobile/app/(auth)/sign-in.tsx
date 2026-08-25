@@ -109,7 +109,7 @@ export default function SignIn() {
 
           <View style={styles.signupRow}>
             <Text style={styles.signupText}>Don&apos;t have an account? </Text>
-            <Pressable onPress={() => router.push("/sign-up")} hitSlop={8}>
+            <Pressable onPress={() => router.push("/sign-up-role")} hitSlop={8}>
               <Text style={styles.link}>Sign Up</Text>
             </Pressable>
           </View>

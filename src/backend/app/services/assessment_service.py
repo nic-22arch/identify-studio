@@ -19,7 +19,9 @@ from supabase import Client
 
 
 def list_questions(client: Client) -> list[Question]:
-    response = client.table("questions").select("*").execute()
+    # #76: order deterministically — an unordered scan let a stray leftover
+    # test row silently appear as "the last question" shown to students.
+    response = client.table("questions").select("*").order("created_at").execute()
     return [Question(**row) for row in response.data]
 
 

@@ -27,8 +27,9 @@ interface AuthContextValue {
     email: string;
     password: string;
     fullName: string;
-    parentEmail: string;
-    parentalConsent: boolean;
+    role: "student" | "parent";
+    parentEmail?: string;
+    parentalConsent?: boolean;
   }) => Promise<AuthUser>;
   logout: () => Promise<void>;
   completeOnboarding: () => Promise<void>;
@@ -93,8 +94,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       email: string;
       password: string;
       fullName: string;
-      parentEmail: string;
-      parentalConsent: boolean;
+      role: "student" | "parent";
+      parentEmail?: string;
+      parentalConsent?: boolean;
     }) => {
       const response = await authApi.register(params);
       await persistSession(response.access_token, response.user);
