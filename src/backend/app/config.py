@@ -17,6 +17,7 @@ class Settings(BaseSettings):
         "http://localhost:3000",
         "http://localhost:8081",
         "http://localhost:19006",
+        "http://localhost:5173",  # src/web (mentor dashboard) Vite dev server
     ]
 
     model_config = SettingsConfigDict(
