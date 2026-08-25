@@ -20,8 +20,11 @@ export async function register(params: {
   email: string;
   password: string;
   fullName: string;
-  parentEmail: string;
-  parentalConsent: boolean;
+  role: "student" | "parent";
+  // Required for role "student" only (see app/(auth)/sign-up.tsx) —
+  // RegisterRequest requires parental_consent/parent_email for that role.
+  parentEmail?: string;
+  parentalConsent?: boolean;
 }): Promise<AuthResponse> {
   return apiRequest<AuthResponse>("/auth/register", {
     method: "POST",
@@ -29,12 +32,10 @@ export async function register(params: {
       email: params.email,
       password: params.password,
       full_name: params.fullName,
-      // Sign-up is student-only (see the age-gating/parental-consent flow in
-      // app/(auth)/sign-up.tsx) — RegisterRequest requires role plus
-      // parental_consent/parent_email for that role.
-      role: "student",
-      parental_consent: params.parentalConsent,
-      parent_email: params.parentEmail,
+      role: params.role,
+      ...(params.role === "student"
+        ? { parental_consent: params.parentalConsent, parent_email: params.parentEmail }
+        : {}),
     },
   });
 }

@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, {
@@ -138,7 +139,7 @@ export default function Home() {
               title="No results yet"
               body="Take the IDENTIFY Assessment to see your results and get a personalized program."
               ctaLabel="Take the IDENTIFY Assessment"
-              onPressCta={() => setShowComingSoon(true)}
+              onPressCta={() => router.push("/assessment")}
             />
           </Card>
         ) : (

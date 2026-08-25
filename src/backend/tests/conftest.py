@@ -51,6 +51,7 @@ TABLE_DEFAULTS: dict[str, dict] = {
 
 # Columns defaulting to now() in the schema.
 TIMESTAMP_DEFAULTS: dict[str, list[str]] = {
+    "questions": ["created_at"],
     "assessment_attempts": ["started_at"],
     "assessment_results": ["computed_at"],
     "enrollments": ["enrolled_at"],

@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
+import { forwardRef, useState } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -23,24 +23,30 @@ interface TextFieldProps {
   keyboardType?: KeyboardTypeOptions;
   autoCapitalize?: "none" | "sentences" | "words" | "characters";
   style?: StyleProp<ViewStyle>;
+  onFocus?: () => void;
 }
 
-export function TextField({
-  placeholder,
-  value,
-  onChangeText,
-  icon,
-  secureTextEntry,
-  keyboardType,
-  autoCapitalize = "none",
-  style,
-}: TextFieldProps) {
+export const TextField = forwardRef<TextInput, TextFieldProps>(function TextField(
+  {
+    placeholder,
+    value,
+    onChangeText,
+    icon,
+    secureTextEntry,
+    keyboardType,
+    autoCapitalize = "none",
+    style,
+    onFocus,
+  },
+  ref,
+) {
   const [hidden, setHidden] = useState(secureTextEntry ?? false);
 
   return (
     <View style={[styles.wrap, style]}>
       {icon ? <Ionicons name={icon} size={19} color={colors.textMuted} /> : null}
       <TextInput
+        ref={ref}
         placeholder={placeholder}
         placeholderTextColor={colors.textMuted}
         value={value}
@@ -48,6 +54,7 @@ export function TextField({
         secureTextEntry={secureTextEntry && hidden}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
+        onFocus={onFocus}
         style={styles.input}
       />
       {secureTextEntry ? (
@@ -61,7 +68,7 @@ export function TextField({
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrap: {

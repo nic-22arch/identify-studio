@@ -7,7 +7,8 @@ create table if not exists questions (
     text text not null,
     question_type text not null default 'likert' check (question_type in ('likert', 'multiple_choice')),
     pathway_weights jsonb not null default '{}'::jsonb, -- e.g. {"smet": 1.0, "creative_art": 0.0, ...}; empty for multiple_choice (weights live per-option below)
-    options jsonb -- array of {id, label, pathway_weights} for multiple_choice questions; null for likert
+    options jsonb, -- array of {id, label, pathway_weights} for multiple_choice questions; null for likert
+    created_at timestamptz not null default now() -- #76: list_questions() orders by this so row order is deterministic
 );
 
 create table if not exists assessment_attempts (
