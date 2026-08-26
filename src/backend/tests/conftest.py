@@ -294,7 +294,7 @@ class FakeAuth:
         self.admin = FakeAdmin(self)
 
     def add_user(self, email: str, password: str, metadata: dict) -> dict:
-        """Create a user directly — used for roles that cannot self-register."""
+        """Create a user directly, bypassing `RegisterRequest`/`sign_up`."""
         token = f"token-{email}"
         record = {
             "id": f"user-{len(self.users_by_id) + 1}",
@@ -625,10 +625,15 @@ def client(fake_supabase_client: FakeSupabaseClient, monkeypatch):
 def make_user(fake_supabase_client: FakeSupabaseClient):
     """Create a user of any role and return their id plus auth headers."""
 
-    def _make(role: str | None, full_name: str = "Test User", email: str | None = None):
+    def _make(
+        role: str | None,
+        full_name: str = "Test User",
+        email: str | None = None,
+        approved: bool = True,
+    ):
         index = len(fake_supabase_client.auth.users_by_id) + 1
         email = email or f"{role or 'roleless'}{index}@example.com"
-        metadata: dict = {"full_name": full_name}
+        metadata: dict = {"full_name": full_name, "approved": approved}
         if role is not None:
             metadata["role"] = role
         record = fake_supabase_client.auth.add_user(
@@ -662,3 +667,8 @@ def mentor(make_user):
 @pytest.fixture
 def admin(make_user):
     return make_user("admin", full_name="Yaw Admin")
+
+
+@pytest.fixture
+def pending_mentor(make_user):
+    return make_user("mentor", full_name="Pending Mentor", approved=False)

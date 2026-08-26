@@ -13,7 +13,11 @@ def register_user(
     parental_consent: bool = False,
     parent_email: str | None = None,
 ) -> dict:
-    metadata: dict = {"full_name": full_name, "role": role.value}
+    # Mentor/admin self-registration is allowed (ADR-017, supersedes ADR-007's
+    # blanket restriction) but stays pending until an existing admin approves
+    # it — see `approved` check in `login_user` and `dependencies.get_current_user`.
+    approved = role not in (Role.MENTOR, Role.ADMIN)
+    metadata: dict = {"full_name": full_name, "role": role.value, "approved": approved}
     if role == Role.STUDENT:
         metadata["parental_consent"] = parental_consent
         metadata["parent_email"] = parent_email
@@ -34,8 +38,11 @@ def register_user(
             detail="Registration failed. The email may already be in use.",
         )
 
+    access_token = response.session.access_token if response.session else ""
     return {
-        "access_token": response.session.access_token if response.session else "",
+        # A pending account gets no usable token, even though Supabase may
+        # have issued one on sign-up — it can't be used until approved.
+        "access_token": access_token if approved else "",
         "user": {"id": response.user.id, "email": response.user.email, **response.user.user_metadata},
     }
 
@@ -50,9 +57,17 @@ def login_user(client: Client, email: str, password: str) -> dict:
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
 
+    metadata = response.user.user_metadata
+    role = metadata.get("role")
+    if role in (Role.MENTOR.value, Role.ADMIN.value) and not metadata.get("approved", True):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account is pending administrator approval.",
+        )
+
     return {
         "access_token": response.session.access_token,
-        "user": {"id": response.user.id, "email": response.user.email, **response.user.user_metadata},
+        "user": {"id": response.user.id, "email": response.user.email, **metadata},
     }
 
 

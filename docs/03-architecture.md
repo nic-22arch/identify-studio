@@ -96,7 +96,7 @@ Mounted under `/api/v1`. Endpoints marked with a role require `app/dependencies.
 | Method | Path | Role | Purpose |
 |--------|------|------|---------|
 | GET | `/health` | — | Liveness check |
-| POST | `/auth/register` | — | Create a Supabase Auth user (email, password, full name, role — student/parent only) |
+| POST | `/auth/register` | — | Create a Supabase Auth user (email, password, full name, role — any role; mentor/admin accounts are created pending and can't log in until an admin approves them, ADR-017) |
 | POST | `/auth/login` | — | Exchange email/password for a Supabase session |
 | POST | `/auth/logout` | — | Bearer-token required; revokes that specific session via the service-role admin client |
 | GET | `/assessments/questions` | — | Fetch the active question bank |
@@ -111,9 +111,10 @@ Mounted under `/api/v1`. Endpoints marked with a role require `app/dependencies.
 | GET | `/mentor/sessions` | mentor | The authenticated mentor's own sessions |
 | POST | `/mentor/sessions/{id}/complete` | mentor | Mark a session complete (FR-009; 403 if not the caller's session) |
 | POST | `/mentor/sessions/{id}/notes` | mentor | Record a performance note on a session (FR-010) |
-| GET | `/admin/users` | admin | List users, optional `role` filter |
-| POST | `/admin/users` | admin | Create a user with any role (the mentor/admin provisioning path from ADR-007) |
+| GET | `/admin/users` | admin | List users, optional `role` and `pending` filters (`pending=true` returns unapproved mentor/admin accounts, ADR-017) |
+| POST | `/admin/users` | admin | Create a user with any role, pre-approved (the mentor/admin provisioning path from ADR-007) |
 | PATCH | `/admin/users/{id}` | admin | Edit a user's `full_name`/`role` |
+| POST | `/admin/users/{id}/approve` | admin | Approve a pending self-registered mentor/admin account (ADR-017) |
 | POST | `/admin/users/{id}/deactivate` | admin | Reversible ban (see ADR-009), not delete |
 | POST | `/admin/users/{id}/reactivate` | admin | Undo a deactivation (`ban_duration: "0s"`, ADR-009) |
 | POST | `/admin/sessions` | admin | Schedule a mentor session; 409 if mentor/venue double-booked (US-008, ADR-011) |
@@ -181,7 +182,7 @@ Request/response shapes are defined as Pydantic models under `app/models/` and e
 
 ### ADR-007: Role-based access control — self-registration limited to student/parent
 
-- Status: Accepted
+- Status: Superseded by ADR-017
 - Context: FR-008 through FR-013 (parent, mentor, admin endpoints) all need to know a caller's role, but no role field existed anywhere (flagged since ADR-002). A public registration endpoint that accepts any role would let anyone mint themselves a mentor or admin account.
 - Decision: Add `Role` (`student`/`parent`/`mentor`/`admin`) to `app/models/auth.py`, stored in Supabase `user_metadata` alongside `full_name` (same mechanism, no schema change). `RegisterRequest` rejects `mentor`/`admin` (422) — public self-registration is student/parent only. Mentor and admin accounts are created by an existing admin via a protected endpoint (FR-011, Part 3). `app/dependencies.py::get_current_user`/`require_role` resolve and enforce role on every subsequent endpoint.
 - Consequences: There is currently no way to create the *first* admin account through the API by design — it has to be provisioned directly (e.g. via the Supabase dashboard, or a one-off seed script) before any admin-only endpoint can be used. `docs/00-client-brief.md` additionally lists a "Manager" role not covered by this enum — out of scope until the client confirms whether it's distinct from Admin/Mentor.
@@ -251,3 +252,10 @@ Request/response shapes are defined as Pydantic models under `app/models/` and e
 - Context: Issue #79 asked for the admin role to get the React web client the context diagram always specified, following ADR-015's mentor dashboard. The mobile `(admin)` route group stays in place — this is an additional surface, not a replacement.
 - Decision: Extended `src/web/` rather than starting a second app, per ADR-015's own prediction. `useAuth.tsx` now accepts either `mentor` or `admin` in `user_metadata.role` (storage keys renamed from `mentor-web` to `web` accordingly — existing mentor sessions get logged out once). `Layout.tsx` picks nav items based on role. New `/admin/*` routes and pages (`src/web/src/pages/Admin*.tsx`) call the existing `/admin/*` endpoints via a new `src/web/src/api/admin.ts` — no backend changes beyond what ADR-015 already made. One real API gap surfaced: there's no `GET /admin/sessions` to list existing sessions (only `POST`/`PATCH`/`DELETE` by id), so the admin sessions page can schedule new ones but can only edit/cancel an existing one by pasting its id — flagged in the UI rather than adding an unrequested backend endpoint.
 - Consequences: Parent is now the only role in the original client split without a web view (still on mobile `(parent)` only). The `AuthUser` type moved from `types/mentor.ts` to a role-neutral `types/auth.ts` since it's shared by both roles now.
+
+### ADR-017: Mentor/admin self-registration gated by admin approval
+
+- Status: Accepted
+- Context: The web dashboard's role-select sign-in flow (ADR-015/016) made the lack of a mentor/admin sign-up path on the web client feel like a gap rather than a deliberate omission — mobile's sign-up-role screen has the same "I'm a Student"/"I'm a Parent" pattern, and there was no equivalent for staff roles. ADR-007 disallowed mentor/admin self-registration outright, because a public endpoint that accepted any role would let anyone mint themselves a mentor or admin account.
+- Decision: Supersede ADR-007's restriction, not its underlying concern. `RegisterRequest` now accepts all four roles. A self-registered mentor/admin account is created with `user_metadata.approved = false` (student/parent stay implicitly approved, matching prior behavior); `POST /auth/register` returns no usable access token for a pending account even though Supabase may have issued a session on sign-up. The gate is enforced at two points so it can't be bypassed by calling endpoints directly: `login_user` rejects a pending mentor/admin's credentials with 403 ("Your account is pending administrator approval.") instead of returning a token, and `dependencies.get_current_user` rejects the same way for *any* protected endpoint — so a token issued at sign-up before the check existed, or obtained some other way, still can't be used. Admin-created accounts (`POST /admin/users`) are unaffected — they're created with `approved: true`, since an admin explicitly vouching for the account is the approval. `GET /admin/users?pending=true` lists accounts awaiting approval; `POST /admin/users/{id}/approve` approves one. "Reject" has no new endpoint — an admin can call the existing `POST /admin/users/{id}/deactivate` (ADR-009) on a still-pending account, which is meaningful in real Supabase and leaves `approved` at `false` regardless, so the account stays blocked either way.
+- Consequences: ADR-007's already-noted bootstrap problem (no way to create the *first* admin account through the API) is now sharper, not resolved — an approval loop needs at least one existing, approved admin to break it, so that first admin still has to be provisioned out-of-band (Supabase dashboard or a seed script), exactly as ADR-007 already required. Self-registration is only wired up on the web client (`src/web/`) — mobile's sign-up-role screen intentionally stays student/parent-only, since mentor/admin dashboards are web-only by design.

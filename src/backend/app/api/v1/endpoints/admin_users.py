@@ -16,10 +16,11 @@ router = APIRouter(prefix="/admin/users", tags=["admin"])
 @router.get("", response_model=list[AdminUserResponse])
 def list_users(
     role: Role | None = Query(default=None),
+    pending: bool = Query(default=False),
     _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
     admin_client: Client = Depends(get_supabase_admin_client),
 ) -> list[AdminUserResponse]:
-    return admin_user_service.list_users(admin_client, role)
+    return admin_user_service.list_users(admin_client, role, pending)
 
 
 @router.post("", response_model=AdminUserResponse, status_code=status.HTTP_201_CREATED)
@@ -39,6 +40,15 @@ def update_user(
     admin_client: Client = Depends(get_supabase_admin_client),
 ) -> AdminUserResponse:
     return admin_user_service.update_user(admin_client, user_id, body)
+
+
+@router.post("/{user_id}/approve", response_model=AdminUserResponse)
+def approve_user(
+    user_id: str,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    admin_client: Client = Depends(get_supabase_admin_client),
+) -> AdminUserResponse:
+    return admin_user_service.approve_user(admin_client, user_id)
 
 
 @router.post("/{user_id}/deactivate", status_code=status.HTTP_204_NO_CONTENT)
