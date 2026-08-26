@@ -40,6 +40,14 @@ export async function updateUser(
   return apiRequest<AdminUser>(`/admin/users/${userId}`, { method: "PATCH", token, body });
 }
 
+export async function listPendingUsers(token: string): Promise<AdminUser[]> {
+  return apiRequest<AdminUser[]>("/admin/users?pending=true", { token });
+}
+
+export async function approveUser(token: string, userId: string): Promise<AdminUser> {
+  return apiRequest<AdminUser>(`/admin/users/${userId}/approve`, { method: "POST", token });
+}
+
 export async function deactivateUser(token: string, userId: string): Promise<void> {
   await apiRequest<void>(`/admin/users/${userId}/deactivate`, { method: "POST", token });
 }

@@ -12,7 +12,9 @@ import { AdminUsersPage } from "./pages/AdminUsersPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { GradingPage } from "./pages/GradingPage";
 import { LoginPage } from "./pages/LoginPage";
+import { RoleSelectPage } from "./pages/RoleSelectPage";
 import { SessionsPage } from "./pages/SessionsPage";
+import { SignUpPage } from "./pages/SignUpPage";
 import { StudentDetailPage } from "./pages/StudentDetailPage";
 import { StudentsPage } from "./pages/StudentsPage";
 
@@ -27,7 +29,9 @@ export function App() {
   return (
     <AuthProvider>
       <Routes>
-        <Route path="/login" element={<LoginPage />} />
+        <Route path="/login" element={<RoleSelectPage />} />
+        <Route path="/login/:role" element={<LoginPage />} />
+        <Route path="/signup/:role" element={<SignUpPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<RoleHome />} />
 

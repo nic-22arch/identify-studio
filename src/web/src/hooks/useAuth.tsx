@@ -20,7 +20,7 @@ interface AuthContextValue {
   token: string | null;
   user: AuthUser | null;
   role: string | null;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, expectedRole?: "mentor" | "admin") => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -35,17 +35,23 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [user, setUser] = useState<AuthUser | null>(() => readStoredUser());
 
-  const login = useCallback(async (email: string, password: string) => {
-    const response = await authApi.login(email, password);
-    const role = response.user.user_metadata?.role;
-    if (!role || !ALLOWED_ROLES.has(role)) {
-      throw new ApiError(403, "This dashboard is for mentor and admin accounts only.");
-    }
-    localStorage.setItem(TOKEN_KEY, response.access_token);
-    localStorage.setItem(USER_KEY, JSON.stringify(response.user));
-    setToken(response.access_token);
-    setUser(response.user);
-  }, []);
+  const login = useCallback(
+    async (email: string, password: string, expectedRole?: "mentor" | "admin") => {
+      const response = await authApi.login(email, password);
+      const role = response.user.user_metadata?.role;
+      if (!role || !ALLOWED_ROLES.has(role)) {
+        throw new ApiError(403, "This dashboard is for mentor and admin accounts only.");
+      }
+      if (expectedRole && role !== expectedRole) {
+        throw new ApiError(403, `This account is a ${role} account, not a ${expectedRole} account.`);
+      }
+      localStorage.setItem(TOKEN_KEY, response.access_token);
+      localStorage.setItem(USER_KEY, JSON.stringify(response.user));
+      setToken(response.access_token);
+      setUser(response.user);
+    },
+    [],
+  );
 
   const logout = useCallback(async () => {
     if (token) {

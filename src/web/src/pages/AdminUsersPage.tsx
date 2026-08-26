@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from "react";
 
 import {
+  approveUser,
   createMentorLink,
   createParentLink,
   createUser,
   deactivateUser,
+  listPendingUsers,
   listUsers,
   reactivateUser,
   updateUser,
@@ -221,6 +223,78 @@ function LinkForm({ token }: { token: string }) {
   );
 }
 
+function PendingApprovals({ token }: { token: string }) {
+  const { data, error, isLoading, reload } = useAsync(() => listPendingUsers(token), [token]);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const handleApprove = async (userId: string) => {
+    setActionError(null);
+    try {
+      await approveUser(token, userId);
+      reload();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not approve user.");
+    }
+  };
+
+  const handleReject = async (userId: string) => {
+    setActionError(null);
+    try {
+      await deactivateUser(token, userId);
+      reload();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not reject user.");
+    }
+  };
+
+  return (
+    <div className="card" style={{ marginBottom: 24 }}>
+      <div className="section-heading" style={{ marginTop: 0 }}>
+        Pending approvals
+      </div>
+
+      {isLoading && <div className="empty-state">Loading pending approvals...</div>}
+      {error && <div className="error-text">{error}</div>}
+      {actionError && <div className="error-text">{actionError}</div>}
+      {data && data.length === 0 && <div className="empty-state">No pending approvals.</div>}
+
+      {data && data.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((user) => (
+              <tr key={user.id}>
+                <td>{user.full_name ?? "—"}</td>
+                <td>{user.email}</td>
+                <td>{user.role ?? "—"}</td>
+                <td>
+                  <span className="badge badge-scheduled">Pending</span>
+                </td>
+                <td style={{ display: "flex", gap: 8 }}>
+                  <button className="btn btn-primary" type="button" onClick={() => handleApprove(user.id)}>
+                    Approve
+                  </button>
+                  <button className="btn btn-secondary" type="button" onClick={() => handleReject(user.id)}>
+                    Reject
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
 export function AdminUsersPage() {
   const { token } = useAuth();
   const [roleFilter, setRoleFilter] = useState<Role | "">("");
@@ -257,6 +331,7 @@ export function AdminUsersPage() {
 
       <CreateUserForm token={token as string} onCreated={reload} />
       <LinkForm token={token as string} />
+      <PendingApprovals token={token as string} />
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
         <div className="section-heading" style={{ margin: 0 }}>

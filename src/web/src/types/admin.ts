@@ -5,6 +5,7 @@ export interface AdminUser {
   email: string;
   full_name: string | null;
   role: Role | null;
+  approved: boolean;
 }
 
 export interface AdminDashboardSummary {

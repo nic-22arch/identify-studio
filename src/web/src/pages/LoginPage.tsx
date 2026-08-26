@@ -1,9 +1,22 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 
+import { PathwayMark } from "../components/PathwayMark";
 import { useAuth } from "../hooks/useAuth";
 
+const ROLE_COPY = {
+  mentor: {
+    label: "Mentor",
+    subtitle: "Sign in to manage your students' sessions and progress.",
+  },
+  admin: {
+    label: "Admin",
+    subtitle: "Sign in to manage users, content, and program operations.",
+  },
+} as const;
+
 export function LoginPage() {
+  const { role: roleParam } = useParams<{ role: string }>();
   const { token, login } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -12,13 +25,16 @@ export function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (token) return <Navigate to="/" replace />;
+  if (roleParam !== "mentor" && roleParam !== "admin") return <Navigate to="/login" replace />;
+
+  const copy = ROLE_COPY[roleParam];
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
     setIsSubmitting(true);
     try {
-      await login(email, password);
+      await login(email, password, roleParam);
       navigate("/", { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed.");
@@ -30,8 +46,20 @@ export function LoginPage() {
   return (
     <div className="login-page">
       <form className="login-card" onSubmit={handleSubmit}>
-        <div className="login-brand">Staff Dashboard</div>
-        <div className="login-subtitle">Identify Studio Engine</div>
+        <button
+          type="button"
+          className="back-link login-back"
+          onClick={() => navigate("/login")}
+        >
+          &lsaquo; Change role
+        </button>
+
+        <div className="login-logo">
+          <PathwayMark size={36} />
+        </div>
+
+        <div className="login-brand">{copy.label} sign in</div>
+        <div className="login-subtitle">{copy.subtitle}</div>
 
         <div className="form-field">
           <label htmlFor="email">Email</label>
@@ -62,6 +90,19 @@ export function LoginPage() {
         <button className="btn btn-primary" type="submit" disabled={isSubmitting}>
           {isSubmitting ? "Signing in..." : "Sign in"}
         </button>
+
+        <div className="signup-row">
+          Don't have an account?{" "}
+          <a
+            href={`/signup/${roleParam}`}
+            onClick={(e) => {
+              e.preventDefault();
+              navigate(`/signup/${roleParam}`);
+            }}
+          >
+            Sign up
+          </a>
+        </div>
       </form>
     </div>
   );
