@@ -57,6 +57,15 @@ def get_current_user(
     if response is None or response.user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token.")
 
+    # Defect #73 — blocks every protected endpoint, not just login, since a
+    # token could already have been issued (or persisted client-side) before
+    # this check existed. Mirrors the mentor/admin `approved` gate below.
+    if response.user.email_confirmed_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Please verify your email before continuing.",
+        )
+
     metadata = response.user.user_metadata
     role = metadata.get("role")
     try:

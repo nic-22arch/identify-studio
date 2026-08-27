@@ -25,6 +25,7 @@ export default function Grades() {
   const [submissions, setSubmissions] = useState<QuizSubmission[]>([]);
   const [checkingLessonId, setCheckingLessonId] = useState<string | null>(null);
   const [noQuizVisible, setNoQuizVisible] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -39,7 +40,16 @@ export default function Grades() {
         setLessons(dashboard.enrollment.modules.flatMap((module) => module.lessons));
         setSubmissions(mySubmissions);
       } catch (err) {
-        if (!cancelled && !(err instanceof ApiError && err.status === 404)) throw err;
+        if (cancelled) return;
+        // A 404 here just means "no completed assessment/enrollment yet" —
+        // expected, not an error (issue #72). Anything else is a real
+        // failure and must be surfaced, not silently swallowed as an
+        // unhandled rejection.
+        if (!(err instanceof ApiError && err.status === 404)) {
+          setLoadError(
+            err instanceof ApiError ? err.message : "Couldn't load your grades. Please try again.",
+          );
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -71,6 +81,10 @@ export default function Grades() {
 
         {loading ? (
           <GradesSkeleton />
+        ) : loadError ? (
+          <Card style={styles.emptyCard}>
+            <Text style={styles.errorText}>{loadError}</Text>
+          </Card>
         ) : lessons.length === 0 && submissions.length === 0 ? (
           <Card style={styles.emptyCard}>
             <EmptyState
@@ -170,6 +184,11 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     paddingVertical: 32,
+  },
+  errorText: {
+    color: colors.coral,
+    fontSize: 14,
+    textAlign: "center",
   },
   scroll: {
     gap: spacing.md,
