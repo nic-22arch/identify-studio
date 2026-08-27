@@ -38,11 +38,15 @@ def register_user(
             detail="Registration failed. The email may already be in use.",
         )
 
+    # Defect #73: a fresh sign-up gets no usable token until the caller has
+    # actually clicked Supabase's confirmation link, regardless of role —
+    # `sign_up` can otherwise hand back a live session for an email nobody
+    # has proven they own. Independent of (and checked in addition to) the
+    # mentor/admin approval gate above.
+    email_confirmed = response.user.email_confirmed_at is not None
     access_token = response.session.access_token if response.session else ""
     return {
-        # A pending account gets no usable token, even though Supabase may
-        # have issued one on sign-up — it can't be used until approved.
-        "access_token": access_token if approved else "",
+        "access_token": access_token if (approved and email_confirmed) else "",
         "user": {"id": response.user.id, "email": response.user.email, **response.user.user_metadata},
     }
 
@@ -56,6 +60,15 @@ def login_user(client: Client, email: str, password: str) -> dict:
             detail="Invalid email or password.",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
+
+    # Defect #73 — checked before the approval gate below: proving email
+    # ownership is a more fundamental gate than role approval, and applies
+    # to every role (register_user withholds a token for this same reason).
+    if response.user.email_confirmed_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Please verify your email before logging in. Check your inbox for the confirmation link.",
+        )
 
     metadata = response.user.user_metadata
     role = metadata.get("role")

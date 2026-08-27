@@ -30,6 +30,7 @@ export default function SignUpParent() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
 
   const isFormValid =
     firstName.trim().length > 0 &&
@@ -41,19 +42,49 @@ export default function SignUpParent() {
     setError(null);
     setLoading(true);
     try {
-      const user = await register({
-        email: email.trim(),
+      const trimmedEmail = email.trim();
+      const { user, emailConfirmationRequired } = await register({
+        email: trimmedEmail,
         password,
         fullName: `${firstName.trim()} ${lastName.trim()}`.trim(),
         role: "parent",
       });
-      router.replace(getHomeRouteForRole(user.role));
+      if (emailConfirmationRequired) {
+        setSubmittedEmail(trimmedEmail);
+      } else {
+        router.replace(getHomeRouteForRole(user.role));
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
   };
+
+  if (submittedEmail) {
+    return (
+      <ScreenBackground>
+        <SafeAreaView style={styles.fill}>
+          <View style={styles.confirmWrap}>
+            <View style={styles.logoWrap}>
+              <Logo />
+            </View>
+            <Ionicons name="mail-outline" size={48} color={colors.gold} style={styles.confirmIcon} />
+            <Text style={styles.title}>Check your email</Text>
+            <Text style={styles.subtitle}>
+              We sent a confirmation link to {submittedEmail}. Open it to verify your account,
+              then sign in.
+            </Text>
+            <PrimaryButton
+              label="Go to Sign In"
+              onPress={() => router.replace("/sign-in")}
+              style={styles.cta}
+            />
+          </View>
+        </SafeAreaView>
+      </ScreenBackground>
+    );
+  }
 
   return (
     <ScreenBackground>
@@ -171,6 +202,15 @@ const styles = StyleSheet.create({
   logoWrap: {
     alignSelf: "center",
     marginBottom: 16,
+  },
+  confirmWrap: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 32,
+  },
+  confirmIcon: {
+    marginBottom: spacing.md,
   },
   title: {
     ...typography.h1,

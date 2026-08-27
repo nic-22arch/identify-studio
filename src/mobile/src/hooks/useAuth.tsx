@@ -30,7 +30,7 @@ interface AuthContextValue {
     role: "student" | "parent";
     parentEmail?: string;
     parentalConsent?: boolean;
-  }) => Promise<AuthUser>;
+  }) => Promise<{ user: AuthUser; emailConfirmationRequired: boolean }>;
   logout: () => Promise<void>;
   completeOnboarding: () => Promise<void>;
   updateUser: (patch: usersApi.ProfilePatch) => Promise<void>;
@@ -99,8 +99,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
       parentalConsent?: boolean;
     }) => {
       const response = await authApi.register(params);
-      await persistSession(response.access_token, response.user);
-      return response.user;
+      // Defect #73 — a fresh registration has no usable token until the
+      // caller has confirmed their email (backend withholds it deliberately).
+      // Don't persist an empty-string "session"; let the caller show a
+      // "check your email" screen instead of navigating into the app.
+      if (response.access_token) {
+        await persistSession(response.access_token, response.user);
+      }
+      return { user: response.user, emailConfirmationRequired: !response.access_token };
     },
     [persistSession],
   );

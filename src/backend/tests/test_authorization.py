@@ -27,6 +27,16 @@ def test_pending_mentor_blocked_on_any_protected_route(client, pending_mentor):
     assert response.json()["detail"] == "Your account is pending administrator approval."
 
 
+def test_unconfirmed_email_blocked_on_any_protected_route(client, make_user):
+    # Defect #73, defense-in-depth: even a role that never registered as
+    # pending (mentor/admin) — or a token issued/persisted before this check
+    # existed — must not reach a protected endpoint with an unconfirmed email.
+    unverified = make_user("student", email_confirmed=False)
+    response = client.get("/api/v1/dashboard", headers=unverified.headers)
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Please verify your email before continuing."
+
+
 @pytest.mark.parametrize(
     ("method", "path"),
     [

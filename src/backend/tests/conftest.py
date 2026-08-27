@@ -307,7 +307,10 @@ class FakeAdmin:
 
 def _as_user(record: dict) -> SimpleNamespace:
     return SimpleNamespace(
-        id=record["id"], email=record["email"], user_metadata=record["user_metadata"]
+        id=record["id"],
+        email=record["email"],
+        user_metadata=record["user_metadata"],
+        email_confirmed_at=record.get("email_confirmed_at"),
     )
 
 
@@ -320,8 +323,13 @@ class FakeAuth:
         self.invited_emails: list[str] = []
         self.admin = FakeAdmin(self)
 
-    def add_user(self, email: str, password: str, metadata: dict) -> dict:
-        """Create a user directly, bypassing `RegisterRequest`/`sign_up`."""
+    def add_user(
+        self, email: str, password: str, metadata: dict, email_confirmed: bool = True
+    ) -> dict:
+        """Create a user directly, bypassing `RegisterRequest`/`sign_up`. Defaults to
+        already-confirmed so the existing role fixtures (student/mentor/admin/etc.)
+        don't need touching — only `sign_up` (the real self-registration path)
+        defaults to unconfirmed, matching a real fresh signup."""
         token = f"token-{email}"
         record = {
             "id": f"user-{len(self.users_by_id) + 1}",
@@ -329,11 +337,16 @@ class FakeAuth:
             "password": password,
             "user_metadata": metadata,
             "token": token,
+            "email_confirmed_at": "2026-01-01T00:00:00+00:00" if email_confirmed else None,
         }
         self.users_by_id[record["id"]] = record
         self.users_by_email[email] = record
         self.users_by_token[token] = record
         return record
+
+    def confirm_email(self, user_id: str) -> None:
+        """Test helper — simulates the user clicking Supabase's confirmation link."""
+        self.users_by_id[user_id]["email_confirmed_at"] = "2026-01-01T00:00:00+00:00"
 
     def sign_up(self, credentials: dict) -> SimpleNamespace:
         email = credentials["email"]
@@ -344,6 +357,7 @@ class FakeAuth:
             email=email,
             password=credentials["password"],
             metadata=dict(credentials["options"]["data"]),
+            email_confirmed=False,
         )
         return SimpleNamespace(
             user=_as_user(record),
@@ -752,6 +766,7 @@ def make_user(fake_supabase_client: FakeSupabaseClient):
         full_name: str = "Test User",
         email: str | None = None,
         approved: bool = True,
+        email_confirmed: bool = True,
     ):
         index = len(fake_supabase_client.auth.users_by_id) + 1
         email = email or f"{role or 'roleless'}{index}@example.com"
@@ -759,7 +774,7 @@ def make_user(fake_supabase_client: FakeSupabaseClient):
         if role is not None:
             metadata["role"] = role
         record = fake_supabase_client.auth.add_user(
-            email=email, password="longenough", metadata=metadata
+            email=email, password="longenough", metadata=metadata, email_confirmed=email_confirmed
         )
         return SimpleNamespace(
             id=record["id"],
