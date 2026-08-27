@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 
+import { EmptyState } from "../components/EmptyState";
 import { listMyStudents } from "../api/mentor";
 import { useAsync } from "../hooks/useAsync";
 import { useAuth } from "../hooks/useAuth";
@@ -16,7 +17,10 @@ export function StudentsPage() {
       {error && <div className="error-text">{error}</div>}
 
       {data && data.length === 0 && (
-        <div className="empty-state">No students are linked to your account yet.</div>
+        <EmptyState
+          title="No students yet"
+          body="Students linked to your mentor account will show up here."
+        />
       )}
 
       {data && data.length > 0 && (

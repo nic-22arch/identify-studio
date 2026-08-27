@@ -1,3 +1,4 @@
+import { EmptyState } from "../components/EmptyState";
 import { getAdminDashboard } from "../api/admin";
 import { useAsync } from "../hooks/useAsync";
 import { useAuth } from "../hooks/useAuth";
@@ -38,7 +39,7 @@ export function AdminDashboardPage() {
 
           <h2 className="section-heading">Recent signups</h2>
           {data.recent_signups.length === 0 ? (
-            <div className="empty-state">No recent signups.</div>
+            <EmptyState title="No recent signups" body="New accounts will appear here as people register." />
           ) : (
             <table>
               <thead>

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 
+import { EmptyState } from "../components/EmptyState";
 import { createQuiz, deleteQuiz, listLessons, listProgramModules, listQuizzes } from "../api/admin";
 import { useAsync } from "../hooks/useAsync";
 import { useAuth } from "../hooks/useAuth";
@@ -247,7 +248,9 @@ export function AdminQuizzesPage() {
 
           {isLoading && <div className="empty-state">Loading quizzes...</div>}
           {error && <div className="error-text">{error}</div>}
-          {quizzes && quizzes.length === 0 && <div className="empty-state">No quizzes for this lesson yet.</div>}
+          {quizzes && quizzes.length === 0 && (
+            <EmptyState title="No quizzes yet" body="Create the first quiz for this lesson above." />
+          )}
 
           {quizzes && quizzes.length > 0 && (
             <table>

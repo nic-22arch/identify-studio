@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { EmptyState } from "../components/EmptyState";
 import { addAssignmentAttachment, createAssignment } from "../api/assignments";
 import { listMyStudents } from "../api/mentor";
 import { useAsync } from "../hooks/useAsync";
@@ -95,7 +96,10 @@ export function NewAssignmentPage() {
         <div className="form-field">
           <label>Students</label>
           {students && students.length === 0 && (
-            <div className="empty-state">No students are linked to your account yet.</div>
+            <EmptyState
+              title="No students yet"
+              body="Students linked to your mentor account will show up here."
+            />
           )}
           {students &&
             students.map((student) => (

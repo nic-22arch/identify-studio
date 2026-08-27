@@ -42,3 +42,4 @@ yarn-error.*
 
 # local eas build output (npm run build:apk)
 /build
+.vercel

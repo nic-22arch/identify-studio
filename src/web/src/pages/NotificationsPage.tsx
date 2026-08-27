@@ -1,3 +1,4 @@
+import { EmptyState } from "../components/EmptyState";
 import { listMyNotifications, markAllRead, markRead } from "../api/notifications";
 import { useAsync } from "../hooks/useAsync";
 import { useAuth } from "../hooks/useAuth";
@@ -36,7 +37,9 @@ export function NotificationsPage() {
 
       {isLoading && <div className="empty-state">Loading notifications...</div>}
       {error && <div className="error-text">{error}</div>}
-      {data && data.length === 0 && <div className="empty-state">No notifications yet.</div>}
+      {data && data.length === 0 && (
+        <EmptyState title="No notifications yet" body="You'll see updates here as they come in." />
+      )}
 
       {data && data.length > 0 && (
         <table>

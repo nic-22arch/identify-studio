@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 
+import { EmptyState } from "../components/EmptyState";
 import {
   createLesson,
   createProgramModule,
@@ -128,7 +129,9 @@ function LessonsPanel({ token, moduleId }: { token: string; moduleId: string }) 
       {isLoading && <div className="empty-state">Loading lessons...</div>}
       {error && <div className="error-text">{error}</div>}
 
-      {data && data.length === 0 && <div className="empty-state">No lessons in this module yet.</div>}
+      {data && data.length === 0 && (
+        <EmptyState title="No lessons yet" body="Add the first lesson for this module below." />
+      )}
 
       {data && data.length > 0 && (
         <table style={{ marginBottom: 16 }}>
@@ -213,7 +216,9 @@ export function AdminModulesPage() {
 
       {isLoading && <div className="empty-state">Loading modules...</div>}
       {error && <div className="error-text">{error}</div>}
-      {data && data.length === 0 && <div className="empty-state">No program modules yet.</div>}
+      {data && data.length === 0 && (
+        <EmptyState title="No program modules yet" body="Create the first module using the form above." />
+      )}
 
       {data &&
         data.map((module) => (

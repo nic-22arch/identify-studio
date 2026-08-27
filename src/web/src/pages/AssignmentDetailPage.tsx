@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import { EmptyState } from "../components/EmptyState";
 import {
   addAssignmentAttachment,
   deleteAssignmentAttachment,
@@ -236,7 +237,7 @@ export function AssignmentDetailPage() {
               Submissions ({submissions?.length ?? 0})
             </div>
             {submissions && submissions.length === 0 && (
-              <div className="empty-state">No submissions yet.</div>
+              <EmptyState title="No submissions yet" body="Student submissions will appear here." />
             )}
             {submissions &&
               submissions.map((submission) => (

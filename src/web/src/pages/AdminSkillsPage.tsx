@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 
+import { EmptyState } from "../components/EmptyState";
 import { createSkill, deleteSkill, listSkills } from "../api/admin";
 import { useAsync } from "../hooks/useAsync";
 import { useAuth } from "../hooks/useAuth";
@@ -109,7 +110,9 @@ export function AdminSkillsPage() {
 
       {isLoading && <div className="empty-state">Loading skills...</div>}
       {error && <div className="error-text">{error}</div>}
-      {data && data.length === 0 && <div className="empty-state">No skills yet.</div>}
+      {data && data.length === 0 && (
+        <EmptyState title="No skills yet" body="Add the first skill using the form above." />
+      )}
 
       {data && data.length > 0 && (
         <table>

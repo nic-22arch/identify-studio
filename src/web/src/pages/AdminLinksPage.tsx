@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 
+import { EmptyState } from "../components/EmptyState";
 import {
   createMentorLink,
   createParentLink,
@@ -188,7 +189,9 @@ function LinksTable({ kind, token }: { kind: LinkKind; token: string }) {
 
       {isLoading && <div className="empty-state">Loading links...</div>}
       {error && <div className="error-text">{error}</div>}
-      {data && data.length === 0 && <div className="empty-state">No {kind} links yet.</div>}
+      {data && data.length === 0 && (
+        <EmptyState title={`No ${kind} links yet`} body={`Use the form above to link a ${kind} to a student.`} />
+      )}
 
       {data && data.length > 0 && (
         <table>

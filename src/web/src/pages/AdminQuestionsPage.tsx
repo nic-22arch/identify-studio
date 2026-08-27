@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 
+import { EmptyState } from "../components/EmptyState";
 import { createQuestion, importQuestions, listQuestions } from "../api/admin";
 import { useAsync } from "../hooks/useAsync";
 import { useAuth } from "../hooks/useAuth";
@@ -182,7 +183,9 @@ export function AdminQuestionsPage() {
 
       {isLoading && <div className="empty-state">Loading questions...</div>}
       {error && <div className="error-text">{error}</div>}
-      {data && data.length === 0 && <div className="empty-state">No questions yet.</div>}
+      {data && data.length === 0 && (
+        <EmptyState title="No questions yet" body="Create one above, or bulk import from a .docx file." />
+      )}
 
       {data && data.length > 0 && (
         <table>
