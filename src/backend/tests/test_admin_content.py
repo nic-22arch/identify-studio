@@ -411,3 +411,103 @@ def test_student_cannot_create_skills(client, student):
     )
 
     assert response.status_code == 403
+
+
+def test_admin_views_a_students_dashboard(client, admin, seed, student):
+    attempt = seed.attempt(student.id, status="completed", completed_at="2026-08-05T10:00:00+00:00")
+    seed.result(attempt["id"], primary_pathway="music_and_movement", music_and_movement_score=77.0)
+    enrollment = seed.enrollment(student.id, attempt["id"], primary_pathway="music_and_movement")
+    seed.enrollment_module(enrollment["id"], module_name="Rhythm Basics")
+
+    response = client.get(
+        f"/api/v1/admin/students/{student.id}/dashboard", headers=admin.headers
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["result"]["primary_pathway"] == "music_and_movement"
+    assert body["enrollment"]["modules"][0]["module_name"] == "Rhythm Basics"
+
+
+def test_non_admin_cannot_view_a_students_dashboard_via_admin_route(client, mentor, seed, student):
+    seed.attempt(student.id, status="completed", completed_at="2026-08-05T10:00:00+00:00")
+
+    response = client.get(
+        f"/api/v1/admin/students/{student.id}/dashboard", headers=mentor.headers
+    )
+
+    assert response.status_code == 403
+
+
+def test_admin_overrides_an_assessment_result(client, admin, seed, student):
+    attempt = seed.attempt(student.id, status="completed")
+    seed.result(attempt["id"], primary_pathway="smet", smet_score=50.0, academia_score=20.0)
+
+    response = client.patch(
+        f"/api/v1/admin/assessment-results/{attempt['id']}",
+        json={
+            "scores": {"smet": 90.0, "academia": 10.0},
+            "primary_pathway": "smet",
+            "secondary_strengths": ["academia"],
+        },
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    scores_by_pathway = {s["pathway"]: s["percentage"] for s in body["scores"]}
+    assert scores_by_pathway["smet"] == 90.0
+    assert scores_by_pathway["academia"] == 10.0
+    assert body["secondary_strengths"] == ["academia"]
+
+
+def test_overriding_an_unknown_attempts_result_returns_404(client, admin):
+    response = client.patch(
+        "/api/v1/admin/assessment-results/does-not-exist",
+        json={"primary_pathway": "smet"},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 404
+
+
+def test_overriding_a_result_with_no_fields_returns_400(client, admin, seed, student):
+    attempt = seed.attempt(student.id, status="completed")
+    seed.result(attempt["id"])
+
+    response = client.patch(
+        f"/api/v1/admin/assessment-results/{attempt['id']}",
+        json={},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 400
+
+
+def test_overriding_a_result_does_not_touch_enrollment_modules(client, db, admin, seed, student):
+    attempt = seed.attempt(student.id, status="completed")
+    seed.result(attempt["id"], primary_pathway="smet")
+    enrollment = seed.enrollment(student.id, attempt["id"], primary_pathway="smet")
+    seed.enrollment_module(enrollment["id"], module_name="Untouched Module")
+
+    client.patch(
+        f"/api/v1/admin/assessment-results/{attempt['id']}",
+        json={"primary_pathway": "academia"},
+        headers=admin.headers,
+    )
+
+    assert db.rows("enrollments")[0]["primary_pathway"] == "smet"
+    assert db.rows("enrollment_modules")[0]["module_name"] == "Untouched Module"
+
+
+def test_non_admin_cannot_override_an_assessment_result(client, mentor, seed, student):
+    attempt = seed.attempt(student.id, status="completed")
+    seed.result(attempt["id"])
+
+    response = client.patch(
+        f"/api/v1/admin/assessment-results/{attempt['id']}",
+        json={"primary_pathway": "academia"},
+        headers=mentor.headers,
+    )
+
+    assert response.status_code == 403

@@ -55,3 +55,112 @@ def test_notify_delivery_degrades_gracefully_without_a_real_admin_client(fake_su
     notification_service.notify(fake_supabase_client, "user-1", "session_reminder", "Reminder")
 
     assert len(db.rows("notifications")) == 1
+
+
+def test_user_marks_their_own_notification_read(client, seed, student):
+    notification = seed.notification(student.id, message="Ready")
+
+    response = client.patch(
+        f"/api/v1/notifications/{notification['id']}/read", headers=student.headers
+    )
+
+    assert response.status_code == 200
+    assert response.json()["read_at"] is not None
+
+
+def test_user_cannot_mark_another_users_notification_read(client, seed, student, make_user):
+    other_student = make_user("student")
+    notification = seed.notification(other_student.id, message="Not yours")
+
+    response = client.patch(
+        f"/api/v1/notifications/{notification['id']}/read", headers=student.headers
+    )
+
+    assert response.status_code == 404
+
+
+def test_marking_unknown_notification_read_returns_404(client, student):
+    response = client.patch(
+        "/api/v1/notifications/does-not-exist/read", headers=student.headers
+    )
+
+    assert response.status_code == 404
+
+
+def test_user_marks_all_their_notifications_read(client, seed, student, make_user):
+    seed.notification(student.id, message="One")
+    seed.notification(student.id, message="Two")
+    other_student = make_user("student")
+    seed.notification(other_student.id, message="Not yours")
+
+    response = client.post("/api/v1/notifications/read-all", headers=student.headers)
+
+    assert response.status_code == 200
+    assert response.json()["marked"] == 2
+
+    unread = client.get("/api/v1/notifications", headers=student.headers).json()
+    assert all(row["read_at"] is not None for row in unread)
+    other_unread = client.get("/api/v1/notifications", headers=other_student.headers).json()
+    assert other_unread[0]["read_at"] is None
+
+
+def test_admin_broadcasts_to_a_specific_user(client, db, admin, student):
+    response = client.post(
+        "/api/v1/admin/notifications/broadcast",
+        json={"message": "Reminder to complete your profile.", "user_id": student.id},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["recipients_notified"] == 1
+    (row,) = db.rows("notifications")
+    assert row["user_id"] == student.id
+    assert row["event_type"] == "admin_broadcast"
+
+
+def test_admin_broadcasts_to_a_role(client, db, admin, make_user):
+    make_user("mentor")
+    make_user("mentor")
+    make_user("student")
+
+    response = client.post(
+        "/api/v1/admin/notifications/broadcast",
+        json={"message": "New feature for mentors.", "role": "mentor"},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["recipients_notified"] == 2
+    assert len(db.rows("notifications")) == 2
+
+
+def test_admin_broadcasts_to_everyone(client, db, admin, student, parent, mentor):
+    response = client.post(
+        "/api/v1/admin/notifications/broadcast",
+        json={"message": "Platform maintenance tonight."},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 200
+    notified_ids = {row["user_id"] for row in db.rows("notifications")}
+    assert {student.id, parent.id, mentor.id, admin.id} <= notified_ids
+
+
+def test_broadcast_rejects_both_user_id_and_role(client, admin, student):
+    response = client.post(
+        "/api/v1/admin/notifications/broadcast",
+        json={"message": "Ambiguous", "user_id": student.id, "role": "mentor"},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 422
+
+
+def test_non_admin_cannot_broadcast(client, mentor, student):
+    response = client.post(
+        "/api/v1/admin/notifications/broadcast",
+        json={"message": "Not allowed", "user_id": student.id},
+        headers=mentor.headers,
+    )
+
+    assert response.status_code == 403

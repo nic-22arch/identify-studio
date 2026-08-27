@@ -172,25 +172,91 @@ create table if not exists quizzes (
     instructions text,
     questions jsonb not null default '[]', -- [{id, prompt, question_type: short_answer|multiple_choice, options?: [{id,label}]}]
     max_attempts int, -- null = unlimited retakes
+    time_limit_minutes int, -- null = untimed (client request, Aug 2026)
     created_at timestamptz not null default now()
 );
 
+-- status: in_progress (attempt started, not yet submitted) -> submitted -> graded,
+-- or in_progress -> expired (deadline passed, never submitted; see
+-- quiz_service.expire_abandoned_attempts). Timed-quiz support, Aug 2026.
 create table if not exists quiz_submissions (
     id uuid primary key default gen_random_uuid(),
     quiz_id uuid not null references quizzes (id),
     student_id uuid not null references auth.users (id),
     attempt_number int not null default 1,
     answers jsonb not null default '{}', -- {question_id: answer_text_or_option_id}
-    status text not null default 'submitted' check (status in ('submitted', 'graded')),
+    status text not null default 'submitted'
+        check (status in ('in_progress', 'submitted', 'graded', 'expired')),
     score numeric,
     feedback text,
     graded_by uuid references auth.users (id),
+    started_at timestamptz,
+    deadline_at timestamptz, -- null = untimed attempt
     submitted_at timestamptz not null default now(),
     graded_at timestamptz
 );
 
 create index if not exists quiz_submissions_lookup_idx
     on quiz_submissions (quiz_id, student_id, attempt_number desc);
+
+-- Assignments (client request, Aug 2026): a richer, per-student-targeted
+-- sibling to quizzes — mentor-authored, assigned to specific students (not
+-- curriculum-wide like quizzes), with file attachments both ways. Storage
+-- bucket is private (see app/main.py's lifespan), unlike the public avatars
+-- bucket, since this is schoolwork belonging to minors (NFR-005) — reads go
+-- through a short-lived signed URL, not a permanent public one.
+
+create table if not exists assignments (
+    id uuid primary key default gen_random_uuid(),
+    mentor_id uuid not null references auth.users (id),
+    title text not null,
+    instructions text,
+    rubric text, -- free text, not structured multi-criterion scoring (matches quiz grading's shape)
+    due_date timestamptz not null,
+    created_at timestamptz not null default now()
+);
+
+create table if not exists assignment_targets (
+    id uuid primary key default gen_random_uuid(),
+    assignment_id uuid not null references assignments (id) on delete cascade,
+    student_id uuid not null references auth.users (id),
+    created_at timestamptz not null default now(),
+    unique (assignment_id, student_id)
+);
+
+create table if not exists assignment_attachments (
+    id uuid primary key default gen_random_uuid(),
+    assignment_id uuid not null references assignments (id) on delete cascade,
+    file_path text not null,
+    file_name text not null,
+    content_type text,
+    uploaded_at timestamptz not null default now()
+);
+
+-- Single current submission per student per assignment — assignments aren't
+-- retake-based like quizzes, so resubmission (pre-grading) is an upsert
+-- rather than a new attempt row.
+create table if not exists assignment_submissions (
+    id uuid primary key default gen_random_uuid(),
+    assignment_id uuid not null references assignments (id) on delete cascade,
+    student_id uuid not null references auth.users (id),
+    status text not null default 'submitted' check (status in ('submitted', 'graded')),
+    score numeric,
+    feedback text,
+    graded_by uuid references auth.users (id),
+    submitted_at timestamptz not null default now(),
+    graded_at timestamptz,
+    unique (assignment_id, student_id)
+);
+
+create table if not exists assignment_submission_attachments (
+    id uuid primary key default gen_random_uuid(),
+    submission_id uuid not null references assignment_submissions (id) on delete cascade,
+    file_path text not null,
+    file_name text not null,
+    content_type text,
+    uploaded_at timestamptz not null default now()
+);
 
 -- Row Level Security (see migrations/20260817120000_enable_rls.sql for the
 -- full rationale). The anon+JWT client is authorized per-row from here on;
@@ -278,6 +344,11 @@ create policy assessment_results_insert on assessment_results
     for insert with check (exists (
         select 1 from assessment_attempts a where a.id = attempt_id and a.student_id = auth.uid()
     ));
+
+-- Lets an admin correct a student's stored assessment result (pathway scores,
+-- primary pathway, secondary strengths) after the fact.
+create policy assessment_results_admin_update on assessment_results
+    for update using (is_admin()) with check (is_admin());
 
 alter table enrollments enable row level security;
 
@@ -387,6 +458,10 @@ create policy notifications_select on notifications
 create policy notifications_insert on notifications
     for insert with check (user_id = auth.uid() or is_admin());
 
+-- Enables mark-as-read — notifications previously had no UPDATE policy at all.
+create policy notifications_update on notifications
+    for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+
 alter table quizzes enable row level security;
 create policy quizzes_select_any on quizzes for select using (true);
 create policy quizzes_admin_write on quizzes for all using (is_admin());
@@ -405,3 +480,131 @@ create policy quiz_submissions_insert on quiz_submissions
 create policy quiz_submissions_grade on quiz_submissions
     for update using (is_linked_mentor(student_id) or is_admin())
     with check (is_linked_mentor(student_id) or is_admin());
+
+-- Students previously had no UPDATE policy on their own submissions at all
+-- (only ever inserted once, at final submit) — now needed so a student can
+-- submit their own in-progress attempt (timed quizzes, Aug 2026).
+create policy quiz_submissions_student_submit on quiz_submissions
+    for update using (student_id = auth.uid() and status = 'in_progress')
+    with check (student_id = auth.uid());
+
+alter table assignments enable row level security;
+
+create policy assignments_select on assignments
+    for select using (
+        mentor_id = auth.uid() or is_admin()
+        or exists (
+            select 1 from assignment_targets t
+            where t.assignment_id = assignments.id and t.student_id = auth.uid()
+        )
+    );
+
+create policy assignments_write on assignments
+    for all using (mentor_id = auth.uid() or is_admin())
+    with check (mentor_id = auth.uid() or is_admin());
+
+alter table assignment_targets enable row level security;
+
+create policy assignment_targets_select on assignment_targets
+    for select using (
+        student_id = auth.uid() or is_admin()
+        or exists (
+            select 1 from assignments a
+            where a.id = assignment_targets.assignment_id and a.mentor_id = auth.uid()
+        )
+    );
+
+create policy assignment_targets_write on assignment_targets
+    for all using (
+        is_admin()
+        or exists (
+            select 1 from assignments a
+            where a.id = assignment_targets.assignment_id and a.mentor_id = auth.uid()
+        )
+    );
+
+alter table assignment_attachments enable row level security;
+
+create policy assignment_attachments_select on assignment_attachments
+    for select using (
+        is_admin()
+        or exists (
+            select 1 from assignments a
+            where a.id = assignment_attachments.assignment_id and a.mentor_id = auth.uid()
+        )
+        or exists (
+            select 1 from assignment_targets t
+            where t.assignment_id = assignment_attachments.assignment_id and t.student_id = auth.uid()
+        )
+    );
+
+create policy assignment_attachments_write on assignment_attachments
+    for all using (
+        is_admin()
+        or exists (
+            select 1 from assignments a
+            where a.id = assignment_attachments.assignment_id and a.mentor_id = auth.uid()
+        )
+    );
+
+alter table assignment_submissions enable row level security;
+
+create policy assignment_submissions_select on assignment_submissions
+    for select using (
+        student_id = auth.uid() or is_admin() or is_linked_parent(student_id)
+        or exists (
+            select 1 from assignments a
+            where a.id = assignment_submissions.assignment_id and a.mentor_id = auth.uid()
+        )
+    );
+
+create policy assignment_submissions_insert on assignment_submissions
+    for insert with check (
+        student_id = auth.uid()
+        and exists (
+            select 1 from assignment_targets t
+            where t.assignment_id = assignment_submissions.assignment_id and t.student_id = auth.uid()
+        )
+    );
+
+create policy assignment_submissions_student_update on assignment_submissions
+    for update using (student_id = auth.uid() and status = 'submitted')
+    with check (student_id = auth.uid());
+
+create policy assignment_submissions_grade on assignment_submissions
+    for update using (
+        is_admin()
+        or exists (
+            select 1 from assignments a
+            where a.id = assignment_submissions.assignment_id and a.mentor_id = auth.uid()
+        )
+    )
+    with check (
+        is_admin()
+        or exists (
+            select 1 from assignments a
+            where a.id = assignment_submissions.assignment_id and a.mentor_id = auth.uid()
+        )
+    );
+
+alter table assignment_submission_attachments enable row level security;
+
+create policy assignment_submission_attachments_select on assignment_submission_attachments
+    for select using (
+        is_admin()
+        or exists (
+            select 1 from assignment_submissions s
+            join assignments a on a.id = s.assignment_id
+            where s.id = assignment_submission_attachments.submission_id
+              and (s.student_id = auth.uid() or a.mentor_id = auth.uid())
+        )
+    );
+
+create policy assignment_submission_attachments_write on assignment_submission_attachments
+    for all using (
+        exists (
+            select 1 from assignment_submissions s
+            where s.id = assignment_submission_attachments.submission_id
+              and s.student_id = auth.uid() and s.status = 'submitted'
+        )
+    );

@@ -7,16 +7,21 @@ const MENTOR_NAV_ITEMS = [
   { to: "/students", label: "Students" },
   { to: "/sessions", label: "Sessions" },
   { to: "/grading", label: "Grading" },
+  { to: "/assignments", label: "Assignments" },
+  { to: "/notifications", label: "Notifications" },
 ];
 
 const ADMIN_NAV_ITEMS = [
   { to: "/admin", label: "Dashboard", end: true },
   { to: "/admin/users", label: "Users" },
+  { to: "/admin/links", label: "Links" },
   { to: "/admin/sessions", label: "Sessions" },
   { to: "/admin/modules", label: "Modules & Lessons" },
   { to: "/admin/skills", label: "Skills" },
   { to: "/admin/quizzes", label: "Quizzes" },
   { to: "/admin/questions", label: "Questions" },
+  { to: "/admin/announcements", label: "Announcements" },
+  { to: "/notifications", label: "Notifications" },
 ];
 
 export function Layout() {

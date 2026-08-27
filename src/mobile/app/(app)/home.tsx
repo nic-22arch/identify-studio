@@ -38,6 +38,7 @@ import { EmptyAssessment } from "../../src/components/illustrations/EmptyAssessm
 import { PathwayEmblem } from "../../src/components/illustrations/PathwayEmblem";
 import { useAuth } from "../../src/hooks/useAuth";
 import { useCountUp } from "../../src/hooks/useCountUp";
+import { useUnreadNotificationCount } from "../../src/hooks/useUnreadNotificationCount";
 import { colors, radii, shadows, spacing, typography } from "../../src/theme/tokens";
 import { PATHWAY_META, type AssessmentResult } from "../../src/types/pathway";
 
@@ -64,6 +65,7 @@ export default function Home() {
   const [result, setResult] = useState<AssessmentResult | null>(null);
   const [program, setProgram] = useState<ProgramItem[]>([]);
   const [showComingSoon, setShowComingSoon] = useState(false);
+  const unreadCount = useUnreadNotificationCount();
   const scrollY = useSharedValue(0);
 
   const scrollHandler = useAnimatedScrollHandler((event) => {
@@ -120,7 +122,7 @@ export default function Home() {
               <Text style={styles.greetingSub}>Here&apos;s where you stand today</Text>
             </View>
           </View>
-          <NotificationBell />
+          <NotificationBell unreadCount={unreadCount} onPress={() => router.push("/notifications")} />
         </View>
       </View>
 

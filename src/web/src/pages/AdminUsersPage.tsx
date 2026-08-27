@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 
 import {
   approveUser,
-  createMentorLink,
-  createParentLink,
   createUser,
   deactivateUser,
   listPendingUsers,
@@ -154,75 +153,6 @@ function EditUserRow({
   );
 }
 
-function LinkForm({ token }: { token: string }) {
-  const [kind, setKind] = useState<"parent" | "mentor">("parent");
-  const [linkerId, setLinkerId] = useState("");
-  const [studentId, setStudentId] = useState("");
-  const [status, setStatus] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    setError(null);
-    setStatus(null);
-    setIsSaving(true);
-    try {
-      if (kind === "parent") {
-        await createParentLink(token, linkerId, studentId);
-      } else {
-        await createMentorLink(token, linkerId, studentId);
-      }
-      setStatus(`Linked ${kind} to student.`);
-      setLinkerId("");
-      setStudentId("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create link.");
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  return (
-    <form className="card" style={{ marginBottom: 24 }} onSubmit={handleSubmit}>
-      <div className="section-heading" style={{ marginTop: 0 }}>
-        Link a parent or mentor to a student
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16, alignItems: "end" }}>
-        <div className="form-field">
-          <label htmlFor="link-kind">Link type</label>
-          <select
-            id="link-kind"
-            value={kind}
-            onChange={(e) => setKind(e.target.value as "parent" | "mentor")}
-          >
-            <option value="parent">Parent → Student</option>
-            <option value="mentor">Mentor → Student</option>
-          </select>
-        </div>
-        <div className="form-field">
-          <label htmlFor="link-parent-id">{kind === "parent" ? "Parent user ID" : "Mentor user ID"}</label>
-          <input id="link-parent-id" required value={linkerId} onChange={(e) => setLinkerId(e.target.value)} />
-        </div>
-        <div className="form-field">
-          <label htmlFor="link-student-id">Student user ID</label>
-          <input
-            id="link-student-id"
-            required
-            value={studentId}
-            onChange={(e) => setStudentId(e.target.value)}
-          />
-        </div>
-      </div>
-      {status && <div style={{ color: "#14875c", fontSize: 13, marginBottom: 16 }}>{status}</div>}
-      {error && <div className="error-text">{error}</div>}
-      <button className="btn btn-primary" type="submit" disabled={isSaving}>
-        {isSaving ? "Linking..." : "Create link"}
-      </button>
-    </form>
-  );
-}
-
 function PendingApprovals({ token }: { token: string }) {
   const { data, error, isLoading, reload } = useAsync(() => listPendingUsers(token), [token]);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -330,7 +260,6 @@ export function AdminUsersPage() {
       <h1 className="page-title">Users</h1>
 
       <CreateUserForm token={token as string} onCreated={reload} />
-      <LinkForm token={token as string} />
       <PendingApprovals token={token as string} />
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
@@ -385,6 +314,11 @@ export function AdminUsersPage() {
                     <button className="btn btn-secondary" type="button" onClick={() => setEditingId(user.id)}>
                       Edit
                     </button>
+                    {user.role === "student" && (
+                      <Link className="btn btn-secondary" to={`/admin/students/${user.id}/result`}>
+                        View Result
+                      </Link>
+                    )}
                     <button
                       className="btn btn-secondary"
                       type="button"

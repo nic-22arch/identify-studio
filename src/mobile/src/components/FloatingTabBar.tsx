@@ -39,6 +39,13 @@ export const TABS: TabConfig[] = [
     iconActive: "book",
   },
   {
+    name: "assignments",
+    href: "/assignments",
+    label: "Assignments",
+    icon: "clipboard-outline",
+    iconActive: "clipboard",
+  },
+  {
     name: "profile",
     href: "/profile",
     label: "Profile",

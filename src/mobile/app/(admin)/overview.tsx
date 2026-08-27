@@ -1,13 +1,16 @@
 import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getAdminDashboard } from "../../src/api/admin";
 import { Card } from "../../src/components/Card";
+import { NotificationBell } from "../../src/components/NotificationBell";
 import { SectionHeader } from "../../src/components/SectionHeader";
 import { Skeleton } from "../../src/components/Skeleton";
 import { useAuth } from "../../src/hooks/useAuth";
+import { useUnreadNotificationCount } from "../../src/hooks/useUnreadNotificationCount";
 import { colors, radii, spacing, typography } from "../../src/theme/tokens";
 import type { AdminDashboardSummary } from "../../src/types/admin";
 
@@ -23,6 +26,7 @@ export default function AdminOverview() {
   const { token } = useAuth();
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<AdminDashboardSummary | null>(null);
+  const unreadCount = useUnreadNotificationCount();
 
   useEffect(() => {
     if (!token) return;
@@ -41,7 +45,19 @@ export default function AdminOverview() {
   return (
     <SafeAreaView style={styles.fill}>
       <View style={styles.content}>
-        <SectionHeader title="Overview" />
+        <View style={styles.headerRow}>
+          <SectionHeader title="Overview" />
+          <View style={styles.headerActions}>
+            <Pressable
+              onPress={() => router.push("/(admin)/announcements")}
+              hitSlop={10}
+              style={styles.iconBtn}
+            >
+              <Ionicons name="megaphone-outline" size={20} color={colors.navy} />
+            </Pressable>
+            <NotificationBell unreadCount={unreadCount} onPress={() => router.push("/notifications")} />
+          </View>
+        </View>
 
         {loading || !summary ? (
           <View style={styles.skeletonWrap}>
@@ -139,6 +155,24 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     paddingBottom: 0,
     gap: spacing.lg,
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.backgroundAlt,
+    alignItems: "center",
+    justifyContent: "center",
   },
   skeletonWrap: {
     gap: spacing.lg,

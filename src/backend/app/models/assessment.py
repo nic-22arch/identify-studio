@@ -87,6 +87,12 @@ class AssessmentResult(BaseModel):
     secondary_strengths: list[Pathway]
 
 
+class AssessmentResultOverrideRequest(BaseModel):
+    scores: dict[Pathway, float] | None = None
+    primary_pathway: Pathway | None = None
+    secondary_strengths: list[Pathway] | None = None
+
+
 class SavedAnswer(BaseModel):
     question_id: str
     response_value: float | None = None

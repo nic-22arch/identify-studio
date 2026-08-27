@@ -89,3 +89,12 @@ def add_note(
     client: Client = Depends(get_supabase_client),
 ) -> SessionNote:
     return mentor_service.add_session_note(client, session_id, current_user.id, body.note_text)
+
+
+@router.get("/sessions/{session_id}/notes", response_model=list[SessionNote])
+def list_notes(
+    session_id: str,
+    current_user: CurrentUser = Depends(require_role(Role.MENTOR)),
+    client: Client = Depends(get_supabase_client),
+) -> list[SessionNote]:
+    return mentor_service.list_notes_for_session(client, session_id, current_user.id)

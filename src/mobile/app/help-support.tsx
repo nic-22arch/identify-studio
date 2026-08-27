@@ -9,8 +9,8 @@ import { ScreenBackground } from "../src/components/ScreenBackground";
 import { SectionHeader } from "../src/components/SectionHeader";
 import { colors, radii, spacing, typography } from "../src/theme/tokens";
 
-// TODO: swap for the team's real support inbox/number once confirmed.
-const SUPPORT_EMAIL = "support@identifyhub.app";
+// TODO: swap for the team's real support number once confirmed.
+const SUPPORT_EMAIL = "yannick@databites.studio";
 const SUPPORT_WHATSAPP_NUMBER = "233000000000";
 
 interface Faq {

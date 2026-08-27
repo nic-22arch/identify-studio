@@ -66,6 +66,8 @@ export const statusColors = {
   scheduled: colors.gold,
   completed: colors.mint,
   cancelled: colors.coral,
+  in_progress: colors.gold,
+  expired: colors.coral,
 } as const;
 
 export const shadows = {
