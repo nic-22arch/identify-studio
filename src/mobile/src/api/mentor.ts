@@ -46,6 +46,10 @@ export async function addSessionNote(
   });
 }
 
+export async function listSessionNotes(sessionId: string, token: string): Promise<SessionNote[]> {
+  return apiRequest<SessionNote[]>(`/mentor/sessions/${sessionId}/notes`, { token });
+}
+
 export async function listGradingQueue(
   token: string,
   status?: "submitted" | "graded",

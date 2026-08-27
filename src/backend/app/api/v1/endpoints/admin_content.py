@@ -7,6 +7,8 @@ from app.dependencies import (
     require_role,
 )
 from app.models.assessment import (
+    AssessmentResult,
+    AssessmentResultOverrideRequest,
     Question,
     QuestionImportResult,
     QuestionImportRowError,
@@ -14,10 +16,14 @@ from app.models.assessment import (
     QuestionUpdateRequest,
 )
 from app.models.auth import Role
+from app.models.dashboard import DashboardResponse
 from app.models.mentor import (
     CreateSessionRequest,
+    MentorLink,
     MentorLinkRequest,
+    MentorLinkUpdateRequest,
     MentorSession,
+    SessionNote,
     UpdateSessionRequest,
 )
 from app.models.notification import SessionReminderJobResult
@@ -37,6 +43,7 @@ from app.models.shs_assessment import (
 from app.models.skill import Skill, SkillRequest
 from app.services import (
     assessment_service,
+    dashboard_service,
     mentor_service,
     notification_service,
     program_module_service,
@@ -57,6 +64,33 @@ def create_mentor_link(
     client: Client = Depends(get_supabase_client),
 ) -> dict:
     return mentor_service.create_link(client, body.mentor_id, body.student_id)
+
+
+@router.get("/mentor-links", response_model=list[MentorLink])
+def list_mentor_links(
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> list[MentorLink]:
+    return mentor_service.list_all_links(client)
+
+
+@router.patch("/mentor-links/{link_id}", response_model=MentorLink)
+def update_mentor_link(
+    link_id: str,
+    body: MentorLinkUpdateRequest,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> MentorLink:
+    return mentor_service.update_link(client, link_id, body.student_id)
+
+
+@router.delete("/mentor-links/{link_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_mentor_link(
+    link_id: str,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> None:
+    mentor_service.delete_link(client, link_id)
 
 
 @router.post("/sessions", response_model=MentorSession, status_code=status.HTTP_201_CREATED)
@@ -85,6 +119,15 @@ def cancel_session(
     client: Client = Depends(get_supabase_client),
 ) -> None:
     mentor_service.cancel_session(client, session_id)
+
+
+@router.get("/sessions/{session_id}/notes", response_model=list[SessionNote])
+def list_session_notes(
+    session_id: str,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> list[SessionNote]:
+    return mentor_service.list_notes_for_session_admin(client, session_id)
 
 
 @router.post("/questions", response_model=Question, status_code=status.HTTP_201_CREATED)
@@ -312,3 +355,16 @@ def run_session_reminder_job(
     rather than a user — see ADR-012. Idempotent: a session is only reminded once."""
     reminders_sent = notification_service.send_upcoming_session_reminders(admin_client)
     return SessionReminderJobResult(reminders_sent=reminders_sent)
+
+
+@router.post("/jobs/quiz-expiry", response_model=QuizExpiryJobResult)
+def run_quiz_expiry_job(
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    admin_client: Client = Depends(get_supabase_admin_client),
+) -> QuizExpiryJobResult:
+    """Same shape as the session-reminder job above — meant for an external
+    scheduler, not wired up automatically in this deployment (ADR-012/ADR-017).
+    Marks past-deadline in-progress quiz attempts as expired; never invents
+    answers the server was never sent."""
+    expired = quiz_service.expire_abandoned_attempts(admin_client)
+    return QuizExpiryJobResult(expired=expired)

@@ -39,6 +39,59 @@ def test_creating_a_mentor_link_requires_authentication(client, mentor, student)
     assert response.status_code == 401
 
 
+def test_admin_lists_all_mentor_links(client, seed, admin, mentor, student):
+    seed.mentor_link(mentor.id, student.id)
+
+    response = client.get("/api/v1/admin/mentor-links", headers=admin.headers)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body) == 1
+    assert body[0]["mentor_id"] == mentor.id
+    assert body[0]["student_id"] == student.id
+
+
+def test_non_admin_cannot_list_mentor_links(client, mentor):
+    response = client.get("/api/v1/admin/mentor-links", headers=mentor.headers)
+
+    assert response.status_code == 403
+
+
+def test_admin_reassigns_a_mentor_link_to_a_different_student(
+    client, seed, admin, mentor, student, make_user
+):
+    link = seed.mentor_link(mentor.id, student.id)
+    other_student = make_user("student")
+
+    response = client.patch(
+        f"/api/v1/admin/mentor-links/{link['id']}",
+        json={"student_id": other_student.id},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["student_id"] == other_student.id
+
+
+def test_admin_reassigning_unknown_mentor_link_returns_404(client, admin, student):
+    response = client.patch(
+        "/api/v1/admin/mentor-links/does-not-exist",
+        json={"student_id": student.id},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 404
+
+
+def test_admin_deletes_a_mentor_link(client, db, seed, admin, mentor, student):
+    link = seed.mentor_link(mentor.id, student.id)
+
+    response = client.delete(f"/api/v1/admin/mentor-links/{link['id']}", headers=admin.headers)
+
+    assert response.status_code == 204
+    assert db.rows("mentor_links") == []
+
+
 def test_mentor_lists_managed_students(client, seed, mentor, student):
     seed.mentor_link(mentor.id, student.id)
 

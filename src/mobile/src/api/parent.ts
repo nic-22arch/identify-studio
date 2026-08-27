@@ -24,3 +24,16 @@ export async function getStudentQuizGrades(
 ): Promise<QuizSubmission[]> {
   return apiRequest<QuizSubmission[]>(`/parent/students/${studentId}/quizzes`, { token });
 }
+
+export interface AssignedMentor {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+}
+
+export async function getAssignedMentor(
+  studentId: string,
+  token: string,
+): Promise<AssignedMentor> {
+  return apiRequest<AssignedMentor>(`/parent/students/${studentId}/mentor`, { token });
+}

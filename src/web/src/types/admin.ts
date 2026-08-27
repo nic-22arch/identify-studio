@@ -5,6 +5,7 @@ export interface AdminUser {
   email: string;
   full_name: string | null;
   role: Role | null;
+  approved: boolean;
 }
 
 export interface AdminDashboardSummary {
@@ -13,6 +14,20 @@ export interface AdminDashboardSummary {
   upcoming_sessions: number;
   pending_quiz_grading: number;
   recent_signups: AdminUser[];
+}
+
+export interface ParentLink {
+  id: string;
+  parent_id: string;
+  student_id: string;
+  created_at: string;
+}
+
+export interface MentorLink {
+  id: string;
+  mentor_id: string;
+  student_id: string;
+  created_at: string;
 }
 
 export type Pathway = "smet" | "music_and_movement" | "academia" | "creative_art";
@@ -72,6 +87,7 @@ export interface Quiz {
   instructions: string | null;
   questions: QuizQuestion[];
   max_attempts: number | null;
+  time_limit_minutes: number | null;
   created_at: string;
 }
 

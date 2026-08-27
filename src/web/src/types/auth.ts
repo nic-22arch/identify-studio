@@ -4,6 +4,7 @@ export interface AuthUser {
   user_metadata?: {
     full_name?: string;
     role?: string;
+    approved?: boolean;
   };
   [key: string]: unknown;
 }

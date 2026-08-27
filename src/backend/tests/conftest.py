@@ -47,8 +47,20 @@ TABLE_DEFAULTS: dict[str, dict] = {
         "score": None,
         "feedback": None,
         "graded_by": None,
+        "started_at": None,
+        "deadline_at": None,
         "graded_at": None,
     },
+    "assignments": {"instructions": None, "rubric": None},
+    "assignment_attachments": {"content_type": None},
+    "assignment_submissions": {
+        "status": "submitted",
+        "score": None,
+        "feedback": None,
+        "graded_by": None,
+        "graded_at": None,
+    },
+    "assignment_submission_attachments": {"content_type": None},
 }
 
 # Columns defaulting to now() in the schema.
@@ -66,6 +78,11 @@ TIMESTAMP_DEFAULTS: dict[str, list[str]] = {
     "notifications": ["created_at"],
     "quizzes": ["created_at"],
     "quiz_submissions": ["submitted_at"],
+    "assignments": ["created_at"],
+    "assignment_targets": ["created_at"],
+    "assignment_attachments": ["uploaded_at"],
+    "assignment_submissions": ["submitted_at"],
+    "assignment_submission_attachments": ["uploaded_at"],
 }
 
 # Tables whose primary key is not a generated ``id`` column.
@@ -304,7 +321,7 @@ class FakeAuth:
         self.admin = FakeAdmin(self)
 
     def add_user(self, email: str, password: str, metadata: dict) -> dict:
-        """Create a user directly — used for roles that cannot self-register."""
+        """Create a user directly, bypassing `RegisterRequest`/`sign_up`."""
         token = f"token-{email}"
         record = {
             "id": f"user-{len(self.users_by_id) + 1}",
@@ -361,6 +378,19 @@ class FakeBucketProxy:
 
     def get_public_url(self, path: str) -> str:
         return f"https://dummy.supabase.co/storage/v1/object/public/{self._bucket_id}/{path}"
+
+    def create_signed_url(self, path: str, expires_in: int) -> dict:
+        # Real supabase-py's SignedUrlResponse TypedDict carries both key
+        # casings (signedURL/signedUrl) with the same value.
+        url = (
+            f"https://dummy.supabase.co/storage/v1/object/sign/"
+            f"{self._bucket_id}/{path}?token=fake&expires_in={expires_in}"
+        )
+        return {"signedURL": url, "signedUrl": url}
+
+    def remove(self, paths: list[str]) -> None:
+        for path in paths:
+            self._storage.uploads.pop(f"{self._bucket_id}/{path}", None)
 
 
 class FakeStorage:
@@ -638,6 +668,50 @@ class Seeder:
             {"user_id": user_id, "event_type": event_type, "message": message, **extra},
         )[0]
 
+    def assignment(
+        self,
+        mentor_id: str,
+        title: str = "Assignment",
+        instructions: str | None = None,
+        rubric: str | None = None,
+        due_date: str = "2026-09-01T00:00:00+00:00",
+    ) -> dict:
+        return self.db.insert(
+            "assignments",
+            {
+                "mentor_id": mentor_id,
+                "title": title,
+                "instructions": instructions,
+                "rubric": rubric,
+                "due_date": due_date,
+            },
+        )[0]
+
+    def assignment_target(self, assignment_id: str, student_id: str) -> dict:
+        return self.db.insert(
+            "assignment_targets", {"assignment_id": assignment_id, "student_id": student_id}
+        )[0]
+
+    def assignment_attachment(
+        self, assignment_id: str, file_name: str = "reading.pdf", **extra
+    ) -> dict:
+        return self.db.insert(
+            "assignment_attachments",
+            {
+                "assignment_id": assignment_id,
+                "file_path": f"{assignment_id}/{file_name}",
+                "file_name": file_name,
+                "content_type": "application/pdf",
+                **extra,
+            },
+        )[0]
+
+    def assignment_submission(self, assignment_id: str, student_id: str, **extra) -> dict:
+        return self.db.insert(
+            "assignment_submissions",
+            {"assignment_id": assignment_id, "student_id": student_id, **extra},
+        )[0]
+
 
 @pytest.fixture
 def db() -> FakeDatabase:
@@ -673,10 +747,15 @@ def client(fake_supabase_client: FakeSupabaseClient, monkeypatch):
 def make_user(fake_supabase_client: FakeSupabaseClient):
     """Create a user of any role and return their id plus auth headers."""
 
-    def _make(role: str | None, full_name: str = "Test User", email: str | None = None):
+    def _make(
+        role: str | None,
+        full_name: str = "Test User",
+        email: str | None = None,
+        approved: bool = True,
+    ):
         index = len(fake_supabase_client.auth.users_by_id) + 1
         email = email or f"{role or 'roleless'}{index}@example.com"
-        metadata: dict = {"full_name": full_name}
+        metadata: dict = {"full_name": full_name, "approved": approved}
         if role is not None:
             metadata["role"] = role
         record = fake_supabase_client.auth.add_user(
@@ -710,3 +789,8 @@ def mentor(make_user):
 @pytest.fixture
 def admin(make_user):
     return make_user("admin", full_name="Yaw Admin")
+
+
+@pytest.fixture
+def pending_mentor(make_user):
+    return make_user("mentor", full_name="Pending Mentor", approved=False)

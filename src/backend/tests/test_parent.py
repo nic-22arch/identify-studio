@@ -39,6 +39,59 @@ def test_creating_a_link_requires_authentication(client, parent, student):
     assert response.status_code == 401
 
 
+def test_admin_lists_all_parent_links(client, seed, admin, parent, student):
+    seed.parent_link(parent.id, student.id)
+
+    response = client.get("/api/v1/admin/parent-links", headers=admin.headers)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body) == 1
+    assert body[0]["parent_id"] == parent.id
+    assert body[0]["student_id"] == student.id
+
+
+def test_non_admin_cannot_list_parent_links(client, parent):
+    response = client.get("/api/v1/admin/parent-links", headers=parent.headers)
+
+    assert response.status_code == 403
+
+
+def test_admin_reassigns_a_parent_link_to_a_different_student(
+    client, seed, admin, parent, student, make_user
+):
+    link = seed.parent_link(parent.id, student.id)
+    other_student = make_user("student")
+
+    response = client.patch(
+        f"/api/v1/admin/parent-links/{link['id']}",
+        json={"student_id": other_student.id},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["student_id"] == other_student.id
+
+
+def test_admin_reassigning_unknown_parent_link_returns_404(client, admin, student):
+    response = client.patch(
+        "/api/v1/admin/parent-links/does-not-exist",
+        json={"student_id": student.id},
+        headers=admin.headers,
+    )
+
+    assert response.status_code == 404
+
+
+def test_admin_deletes_a_parent_link(client, db, seed, admin, parent, student):
+    link = seed.parent_link(parent.id, student.id)
+
+    response = client.delete(f"/api/v1/admin/parent-links/{link['id']}", headers=admin.headers)
+
+    assert response.status_code == 204
+    assert db.rows("parent_links") == []
+
+
 def test_parent_lists_linked_students(client, seed, parent, student):
     seed.parent_link(parent.id, student.id)
 
@@ -90,6 +143,41 @@ def test_parent_cannot_view_an_unlinked_students_dashboard(client, seed, parent,
 
     assert response.status_code == 403
     assert response.json()["detail"] == "This student is not linked to your account."
+
+
+def test_parent_sees_the_assigned_mentor(client, seed, parent, student, mentor):
+    seed.parent_link(parent.id, student.id)
+    seed.mentor_link(mentor.id, student.id)
+
+    response = client.get(
+        f"/api/v1/parent/students/{student.id}/mentor", headers=parent.headers
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == mentor.id
+    assert body["email"] == mentor.email
+    assert body["full_name"] == "Esi Mentor"
+
+
+def test_parent_sees_404_when_no_mentor_assigned_yet(client, seed, parent, student):
+    seed.parent_link(parent.id, student.id)
+
+    response = client.get(
+        f"/api/v1/parent/students/{student.id}/mentor", headers=parent.headers
+    )
+
+    assert response.status_code == 404
+
+
+def test_parent_cannot_see_mentor_for_an_unlinked_student(client, seed, parent, student, mentor):
+    seed.mentor_link(mentor.id, student.id)
+
+    response = client.get(
+        f"/api/v1/parent/students/{student.id}/mentor", headers=parent.headers
+    )
+
+    assert response.status_code == 403
 
 
 def test_parent_access_is_read_only(client, seed, parent, student):

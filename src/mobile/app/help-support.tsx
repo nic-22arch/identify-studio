@@ -9,8 +9,8 @@ import { ScreenBackground } from "../src/components/ScreenBackground";
 import { SectionHeader } from "../src/components/SectionHeader";
 import { colors, radii, spacing, typography } from "../src/theme/tokens";
 
-// TODO: swap for the team's real support inbox/number once confirmed.
-const SUPPORT_EMAIL = "support@identifyhub.app";
+// TODO: swap for the team's real support number once confirmed.
+const SUPPORT_EMAIL = "yannick@databites.studio";
 const SUPPORT_WHATSAPP_NUMBER = "233000000000";
 
 interface Faq {
@@ -46,12 +46,12 @@ export default function HelpSupport() {
   const [linkError, setLinkError] = useState<string | null>(null);
 
   const openEmailSupport = () => {
-    Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => setLinkError("Email Support"));
+    Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => setLinkError("Couldn't open Email Support"));
   };
 
   const openWhatsAppSupport = () => {
     Linking.openURL(`https://wa.me/${SUPPORT_WHATSAPP_NUMBER}`).catch(() =>
-      setLinkError("WhatsApp Support"),
+      setLinkError("Couldn't open WhatsApp Support"),
     );
   };
 

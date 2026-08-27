@@ -1,10 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { getStudentDashboard, getStudentQuizGrades } from "../../../src/api/parent";
+import {
+  getAssignedMentor,
+  getStudentDashboard,
+  getStudentQuizGrades,
+  type AssignedMentor,
+} from "../../../src/api/parent";
 import { ApiError } from "../../../src/api/client";
 import { Card } from "../../../src/components/Card";
 import { EmptyState } from "../../../src/components/EmptyState";
@@ -23,19 +28,22 @@ export default function ParentStudentDetail() {
   const [loading, setLoading] = useState(true);
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [quizGrades, setQuizGrades] = useState<QuizSubmission[]>([]);
+  const [mentor, setMentor] = useState<AssignedMentor | null>(null);
 
   useEffect(() => {
     if (!token || !studentId) return;
     let cancelled = false;
     (async () => {
       try {
-        const [dashboardData, grades] = await Promise.all([
+        const [dashboardData, grades, assignedMentor] = await Promise.all([
           getStudentDashboard(studentId, token),
           getStudentQuizGrades(studentId, token),
+          getAssignedMentor(studentId, token).catch(() => null),
         ]);
         if (cancelled) return;
         setDashboard(dashboardData);
         setQuizGrades(grades);
+        setMentor(assignedMentor);
       } catch (err) {
         if (!cancelled && !(err instanceof ApiError && err.status === 404)) throw err;
       } finally {
@@ -63,20 +71,33 @@ export default function ParentStudentDetail() {
         </View>
       ) : !dashboard ? (
         <View style={styles.content}>
+          <MentorCard mentor={mentor} />
           <Card>
             <EmptyState
               illustration={<EmptyProgress size={96} />}
               title="No progress yet"
-              body="This student hasn't completed their placement assessment yet."
+              body="This student hasn't completed the IDENTIFY Assessment yet."
             />
           </Card>
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+          <MentorCard mentor={mentor} />
           <StudentDashboardView dashboard={dashboard} quizGrades={quizGrades} />
         </ScrollView>
       )}
     </SafeAreaView>
+  );
+}
+
+function MentorCard({ mentor }: { mentor: AssignedMentor | null }) {
+  return (
+    <Card style={styles.mentorCard}>
+      <Text style={styles.mentorLabel}>Mentor</Text>
+      <Text style={styles.mentorName}>
+        {mentor ? (mentor.full_name ?? mentor.email) : "No mentor assigned yet"}
+      </Text>
+    </Card>
   );
 }
 
@@ -110,5 +131,21 @@ const styles = StyleSheet.create({
   scroll: {
     padding: spacing.lg,
     paddingBottom: 140,
+  },
+  mentorCard: {
+    marginBottom: spacing.md,
+    gap: 2,
+  },
+  mentorLabel: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: "600",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  mentorName: {
+    color: colors.textPrimary,
+    fontSize: 16,
+    fontWeight: "700",
   },
 });

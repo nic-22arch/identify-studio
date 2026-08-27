@@ -20,6 +20,7 @@ class AdminUserResponse(BaseModel):
     email: str
     full_name: str | None = None
     role: Role | None = None
+    approved: bool = True
 
 
 class AdminDashboardSummary(BaseModel):

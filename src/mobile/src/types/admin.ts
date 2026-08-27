@@ -16,3 +16,19 @@ export interface AdminDashboardSummary {
   pending_quiz_grading: number;
   recent_signups: AdminUserResponse[];
 }
+
+/** Mirrors app.models.parent.ParentLink (src/backend). */
+export interface ParentLink {
+  id: string;
+  parent_id: string;
+  student_id: string;
+  created_at: string;
+}
+
+/** Mirrors app.models.mentor.MentorLink (src/backend). */
+export interface MentorLink {
+  id: string;
+  mentor_id: string;
+  student_id: string;
+  created_at: string;
+}

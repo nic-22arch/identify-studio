@@ -2,6 +2,9 @@ import type {
   AdminDashboardSummary,
   AdminUser,
   Lesson,
+  MentorLink,
+  ParentLink,
+  Pathway,
   ProgramModule,
   Question,
   QuestionImportResult,
@@ -9,7 +12,7 @@ import type {
   Role,
   Skill,
 } from "../types/admin";
-import type { MentorSession } from "../types/mentor";
+import type { AssessmentResult, MentorSession, StudentDashboard } from "../types/mentor";
 import { apiRequest, ApiError, API_BASE_URL } from "./client";
 
 // --- Dashboard ---
@@ -38,6 +41,14 @@ export async function updateUser(
   body: { full_name?: string; role?: Role },
 ): Promise<AdminUser> {
   return apiRequest<AdminUser>(`/admin/users/${userId}`, { method: "PATCH", token, body });
+}
+
+export async function listPendingUsers(token: string): Promise<AdminUser[]> {
+  return apiRequest<AdminUser[]>("/admin/users?pending=true", { token });
+}
+
+export async function approveUser(token: string, userId: string): Promise<AdminUser> {
+  return apiRequest<AdminUser>(`/admin/users/${userId}/approve`, { method: "POST", token });
 }
 
 export async function deactivateUser(token: string, userId: string): Promise<void> {
@@ -69,6 +80,80 @@ export async function createMentorLink(
     method: "POST",
     token,
     body: { mentor_id: mentorId, student_id: studentId },
+  });
+}
+
+export async function listParentLinks(token: string): Promise<ParentLink[]> {
+  return apiRequest<ParentLink[]>("/admin/parent-links", { token });
+}
+
+export async function updateParentLink(
+  token: string,
+  linkId: string,
+  studentId: string,
+): Promise<ParentLink> {
+  return apiRequest<ParentLink>(`/admin/parent-links/${linkId}`, {
+    method: "PATCH",
+    token,
+    body: { student_id: studentId },
+  });
+}
+
+export async function deleteParentLink(token: string, linkId: string): Promise<void> {
+  await apiRequest<void>(`/admin/parent-links/${linkId}`, { method: "DELETE", token });
+}
+
+export async function listMentorLinks(token: string): Promise<MentorLink[]> {
+  return apiRequest<MentorLink[]>("/admin/mentor-links", { token });
+}
+
+export async function updateMentorLink(
+  token: string,
+  linkId: string,
+  studentId: string,
+): Promise<MentorLink> {
+  return apiRequest<MentorLink>(`/admin/mentor-links/${linkId}`, {
+    method: "PATCH",
+    token,
+    body: { student_id: studentId },
+  });
+}
+
+export async function deleteMentorLink(token: string, linkId: string): Promise<void> {
+  await apiRequest<void>(`/admin/mentor-links/${linkId}`, { method: "DELETE", token });
+}
+
+export async function broadcastNotification(
+  token: string,
+  body: { message: string; user_id?: string; role?: Role },
+): Promise<{ recipients_notified: number }> {
+  return apiRequest<{ recipients_notified: number }>("/admin/notifications/broadcast", {
+    method: "POST",
+    token,
+    body,
+  });
+}
+
+export async function getStudentDashboard(
+  token: string,
+  studentId: string,
+): Promise<StudentDashboard> {
+  return apiRequest<StudentDashboard>(`/admin/students/${studentId}/dashboard`, { token });
+}
+
+export async function overrideAssessmentResult(
+  token: string,
+  attemptId: string,
+  body: {
+    scores?: Partial<Record<Pathway, number>>;
+    primary_pathway?: Pathway;
+    secondary_strengths?: Pathway[];
+  },
+): Promise<AssessmentResult> {
+  return apiRequest<AssessmentResult>(`/admin/assessment-results/${attemptId}`, {
+    method: "PATCH",
+    token,
+    body,
   });
 }
 
@@ -203,6 +288,7 @@ export async function createQuiz(
     instructions?: string;
     questions?: Quiz["questions"];
     max_attempts?: number | null;
+    time_limit_minutes?: number | null;
   },
 ): Promise<Quiz> {
   return apiRequest<Quiz>("/admin/quizzes", { method: "POST", token, body });
@@ -216,6 +302,7 @@ export async function updateQuiz(
     instructions?: string;
     questions?: Quiz["questions"];
     max_attempts?: number | null;
+    time_limit_minutes?: number | null;
   },
 ): Promise<Quiz> {
   return apiRequest<Quiz>(`/admin/quizzes/${quizId}`, { method: "PATCH", token, body });

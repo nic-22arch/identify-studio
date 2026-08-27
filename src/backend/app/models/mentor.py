@@ -51,6 +51,17 @@ class MentorLinkRequest(BaseModel):
     student_id: str
 
 
+class MentorLink(BaseModel):
+    id: str
+    mentor_id: str
+    student_id: str
+    created_at: str
+
+
+class MentorLinkUpdateRequest(BaseModel):
+    student_id: str
+
+
 class ManagedStudent(BaseModel):
     student_id: str
     linked_at: str

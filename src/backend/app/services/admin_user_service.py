@@ -17,10 +17,13 @@ def _to_response(user) -> AdminUserResponse:
         email=user.email,
         full_name=metadata.get("full_name"),
         role=Role(role_value) if role_value else None,
+        approved=bool(metadata.get("approved", True)),
     )
 
 
-def list_users(admin_client: Client, role: Role | None = None) -> list[AdminUserResponse]:
+def list_users(
+    admin_client: Client, role: Role | None = None, pending: bool = False
+) -> list[AdminUserResponse]:
     try:
         response = admin_client.auth.admin.list_users()
     except Exception as exc:
@@ -29,6 +32,8 @@ def list_users(admin_client: Client, role: Role | None = None) -> list[AdminUser
     users = [_to_response(user) for user in response]
     if role is not None:
         users = [user for user in users if user.role == role]
+    if pending:
+        users = [user for user in users if not user.approved]
     return users
 
 
@@ -39,7 +44,14 @@ def create_user(admin_client: Client, body: AdminCreateUserRequest) -> AdminUser
                 "email": body.email,
                 "password": body.password,
                 "email_confirm": True,
-                "user_metadata": {"full_name": body.full_name, "role": body.role.value},
+                # An admin created this account directly, so it's approved
+                # by construction — the approval gate (ADR-017) only applies
+                # to self-registered mentor/admin accounts.
+                "user_metadata": {
+                    "full_name": body.full_name,
+                    "role": body.role.value,
+                    "approved": True,
+                },
             }
         )
     except Exception as exc:
@@ -58,6 +70,22 @@ def update_user(admin_client: Client, user_id: str, body: AdminUpdateUserRequest
         metadata["full_name"] = body.full_name
     if body.role is not None:
         metadata["role"] = body.role.value
+
+    try:
+        response = admin_client.auth.admin.update_user_by_id(user_id, {"user_metadata": metadata})
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return _to_response(response.user)
+
+
+def approve_user(admin_client: Client, user_id: str) -> AdminUserResponse:
+    try:
+        existing = admin_client.auth.admin.get_user_by_id(user_id)
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+    metadata = dict(existing.user.user_metadata or {})
+    metadata["approved"] = True
 
     try:
         response = admin_client.auth.admin.update_user_by_id(user_id, {"user_metadata": metadata})

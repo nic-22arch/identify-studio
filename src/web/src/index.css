@@ -257,19 +257,38 @@ tbody tr + tr {
   text-align: center;
 }
 
-.login-page {
+.login-page,
+.role-select-page {
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--color-navy);
+  padding: 24px;
 }
 
-.login-card {
-  width: 360px;
+.login-card,
+.role-select-card {
+  width: 380px;
+  max-width: 100%;
   background: var(--color-surface);
-  border-radius: 20px;
+  border-radius: 22px;
   padding: 32px;
+  box-shadow: 0 16px 28px rgba(11, 21, 80, 0.28);
+}
+
+.login-back {
+  border: none;
+  background: none;
+  padding: 0;
+  margin-bottom: 16px;
+  cursor: pointer;
+}
+
+.login-logo {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 16px;
 }
 
 .login-brand {
@@ -277,12 +296,132 @@ tbody tr + tr {
   font-weight: 800;
   font-size: 20px;
   margin-bottom: 4px;
+  text-align: center;
 }
 
 .login-subtitle {
   color: var(--color-text-secondary);
   font-size: 14px;
   margin-bottom: 24px;
+  text-align: center;
+}
+
+.signup-row {
+  margin-top: 16px;
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.signup-row a {
+  color: var(--color-gold);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.role-select-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.role-select-wordmark {
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: 0.3px;
+  color: var(--color-text-primary);
+}
+
+.role-select-wordmark-accent {
+  color: var(--color-gold);
+}
+
+.role-select-title {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--color-text-primary);
+  text-align: center;
+  margin: 0 0 6px;
+}
+
+.role-select-subtitle {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  text-align: center;
+  margin: 0 0 24px;
+}
+
+.role-select-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.role-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  padding: 16px;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+
+.role-card:hover {
+  border-color: var(--color-navy-soft);
+  background: var(--color-navy-soft);
+}
+
+.role-card-icon {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  background: var(--color-navy-soft);
+  color: var(--color-navy);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 16px;
+}
+
+.role-card-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.role-card-title {
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--color-text-primary);
+}
+
+.role-card-description {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+}
+
+.role-card-chevron {
+  color: var(--color-text-muted);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.role-select-footnote {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  margin: 24px 0 0;
 }
 
 .session-notes {

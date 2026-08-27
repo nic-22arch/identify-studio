@@ -5,6 +5,7 @@ from fastapi import HTTPException, status
 from app.models.assessment import (
     AnswerSubmission,
     AssessmentResult,
+    AssessmentResultOverrideRequest,
     CurrentAttempt,
     Pathway,
     PathwayScore,
@@ -316,3 +317,27 @@ def get_result(client: Client, attempt_id: str) -> AssessmentResult:
         primary_pathway=Pathway(row["primary_pathway"]),
         secondary_strengths=[Pathway(value) for value in row["secondary_strengths"]],
     )
+
+
+def override_result(
+    client: Client, attempt_id: str, body: AssessmentResultOverrideRequest
+) -> AssessmentResult:
+    updates: dict = {}
+    if body.scores is not None:
+        updates.update({f"{pathway.value}_score": value for pathway, value in body.scores.items()})
+    if body.primary_pathway is not None:
+        updates["primary_pathway"] = body.primary_pathway.value
+    if body.secondary_strengths is not None:
+        updates["secondary_strengths"] = [pathway.value for pathway in body.secondary_strengths]
+
+    if not updates:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No fields to update.")
+
+    response = (
+        client.table("assessment_results").update(updates).eq("attempt_id", attempt_id).execute()
+    )
+    if not response.data:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="No result found for this attempt."
+        )
+    return get_result(client, attempt_id)

@@ -8,6 +8,7 @@ from postgrest.exceptions import APIError
 from app.api.v1.router import router
 from app.config import get_settings
 from app.dependencies import get_supabase_admin_client
+from app.services.assignment_service import ASSIGNMENT_BUCKET
 from app.services.user_service import AVATAR_BUCKET
 
 # Postgres RLS error code for "new row violates row-level security policy" /
@@ -24,6 +25,14 @@ async def lifespan(_app: FastAPI):
         get_supabase_admin_client().storage.create_bucket(AVATAR_BUCKET, options={"public": True})
     except Exception:
         pass  # bucket already exists, or Supabase isn't reachable in this environment
+    try:
+        # Private — unlike avatars, this holds schoolwork belonging to minors
+        # (NFR-005); reads go through a short-lived signed URL, not a public one.
+        get_supabase_admin_client().storage.create_bucket(
+            ASSIGNMENT_BUCKET, options={"public": False}
+        )
+    except Exception:
+        pass
     yield
 
 

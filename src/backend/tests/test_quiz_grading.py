@@ -72,66 +72,175 @@ def test_student_lists_quizzes_for_a_lesson(client, student, seed):
     assert body[0]["title"] == "Rhythm Quiz"
 
 
-def test_student_submits_a_quiz(client, db, student, seed):
+def test_student_starts_and_submits_a_quiz(client, db, student, seed):
     lesson = _lesson(seed)
     quiz = seed.quiz(lesson["id"])
 
-    response = client.post(
-        f"/api/v1/quizzes/{quiz['id']}/submissions",
+    start_response = client.post(f"/api/v1/quizzes/{quiz['id']}/attempts", headers=student.headers)
+    assert start_response.status_code == 201
+    started = start_response.json()
+    assert started["attempt_number"] == 1
+    assert started["status"] == "in_progress"
+    assert started["student_id"] == student.id
+    assert started["deadline_at"] is None  # untimed quiz
+
+    submit_response = client.patch(
+        f"/api/v1/quizzes/attempts/{started['id']}/submit",
         json={"answers": {"q1": "answer"}},
         headers=student.headers,
     )
-
-    assert response.status_code == 201
-    body = response.json()
-    assert body["attempt_number"] == 1
+    assert submit_response.status_code == 200
+    body = submit_response.json()
     assert body["status"] == "submitted"
-    assert body["student_id"] == student.id
+    assert body["answers"] == {"q1": "answer"}
     assert len(db.rows("quiz_submissions")) == 1
 
 
-def test_student_id_is_forced_from_token_not_body(client, student, seed, make_user):
+def test_starting_an_attempt_resumes_an_existing_in_progress_one(client, student, seed):
+    lesson = _lesson(seed)
+    quiz = seed.quiz(lesson["id"])
+
+    first = client.post(f"/api/v1/quizzes/{quiz['id']}/attempts", headers=student.headers).json()
+    second = client.post(f"/api/v1/quizzes/{quiz['id']}/attempts", headers=student.headers).json()
+
+    assert second["id"] == first["id"]
+
+
+def test_submitting_someone_elses_attempt_returns_403(client, student, seed, make_user):
     lesson = _lesson(seed)
     quiz = seed.quiz(lesson["id"])
     other_student = make_user("student")
+    other_attempt = client.post(
+        f"/api/v1/quizzes/{quiz['id']}/attempts", headers=other_student.headers
+    ).json()
 
-    response = client.post(
-        f"/api/v1/quizzes/{quiz['id']}/submissions",
-        json={"answers": {"q1": "answer"}, "student_id": other_student.id},
+    response = client.patch(
+        f"/api/v1/quizzes/attempts/{other_attempt['id']}/submit",
+        json={"answers": {"q1": "answer"}},
         headers=student.headers,
     )
 
-    assert response.status_code == 201
-    assert response.json()["student_id"] == student.id
+    assert response.status_code == 403
 
 
-def test_second_submission_when_max_attempts_is_one_returns_409(client, student, seed):
+def test_submitting_an_already_submitted_attempt_returns_409(client, student, seed):
     lesson = _lesson(seed)
-    quiz = seed.quiz(lesson["id"], max_attempts=1)
-    seed.quiz_submission(quiz["id"], student.id, attempt_number=1)
-
-    response = client.post(
-        f"/api/v1/quizzes/{quiz['id']}/submissions",
+    quiz = seed.quiz(lesson["id"])
+    attempt = client.post(f"/api/v1/quizzes/{quiz['id']}/attempts", headers=student.headers).json()
+    client.patch(
+        f"/api/v1/quizzes/attempts/{attempt['id']}/submit",
         json={"answers": {"q1": "answer"}},
+        headers=student.headers,
+    )
+
+    response = client.patch(
+        f"/api/v1/quizzes/attempts/{attempt['id']}/submit",
+        json={"answers": {"q1": "changed"}},
         headers=student.headers,
     )
 
     assert response.status_code == 409
 
 
-def test_second_submission_when_max_attempts_is_two_succeeds(client, student, seed):
+def test_starting_when_max_attempts_is_one_returns_409(client, student, seed):
+    lesson = _lesson(seed)
+    quiz = seed.quiz(lesson["id"], max_attempts=1)
+    seed.quiz_submission(quiz["id"], student.id, attempt_number=1)  # already-finalized attempt
+
+    response = client.post(f"/api/v1/quizzes/{quiz['id']}/attempts", headers=student.headers)
+
+    assert response.status_code == 409
+
+
+def test_starting_when_max_attempts_is_two_succeeds(client, student, seed):
     lesson = _lesson(seed)
     quiz = seed.quiz(lesson["id"], max_attempts=2)
     seed.quiz_submission(quiz["id"], student.id, attempt_number=1)
 
-    response = client.post(
-        f"/api/v1/quizzes/{quiz['id']}/submissions",
-        json={"answers": {"q1": "answer"}},
-        headers=student.headers,
-    )
+    response = client.post(f"/api/v1/quizzes/{quiz['id']}/attempts", headers=student.headers)
 
     assert response.status_code == 201
     assert response.json()["attempt_number"] == 2
+
+
+def test_a_pending_in_progress_attempt_does_not_count_against_max_attempts(client, student, seed):
+    """An attempt that's still in_progress hasn't used up a retake yet — only
+    finalized (submitted/graded/expired) attempts count."""
+    lesson = _lesson(seed)
+    quiz = seed.quiz(lesson["id"], max_attempts=1)
+    seed.quiz_submission(quiz["id"], student.id, attempt_number=1, status="in_progress")
+
+    response = client.post(f"/api/v1/quizzes/{quiz['id']}/attempts", headers=student.headers)
+
+    assert response.status_code == 201
+
+
+def test_timed_quiz_attempt_has_a_deadline(client, db, student, seed):
+    lesson = _lesson(seed)
+    quiz_row = seed.quiz(lesson["id"], title="Timed Quiz")
+    db.rows("quizzes")[0]["time_limit_minutes"] = 10
+
+    response = client.post(f"/api/v1/quizzes/{quiz_row['id']}/attempts", headers=student.headers)
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["deadline_at"] is not None
+    assert body["started_at"] is not None
+
+
+def test_admin_expiry_job_expires_past_deadline_in_progress_attempts(client, db, admin, student, seed):
+    lesson = _lesson(seed)
+    quiz = seed.quiz(lesson["id"])
+    past = seed.quiz_submission(
+        quiz["id"],
+        student.id,
+        status="in_progress",
+        started_at="2020-01-01T00:00:00+00:00",
+        deadline_at="2020-01-01T00:10:00+00:00",
+    )
+    future = seed.quiz_submission(
+        quiz["id"],
+        student.id,
+        attempt_number=2,
+        status="in_progress",
+        started_at="2099-01-01T00:00:00+00:00",
+        deadline_at="2099-01-01T00:10:00+00:00",
+    )
+    untimed = seed.quiz_submission(
+        quiz["id"], student.id, attempt_number=3, status="in_progress", started_at=None, deadline_at=None
+    )
+
+    response = client.post("/api/v1/admin/jobs/quiz-expiry", headers=admin.headers)
+
+    assert response.status_code == 200
+    assert response.json()["expired"] == 1
+    rows_by_id = {row["id"]: row for row in db.rows("quiz_submissions")}
+    assert rows_by_id[past["id"]]["status"] == "expired"
+    assert rows_by_id[future["id"]]["status"] == "in_progress"
+    assert rows_by_id[untimed["id"]]["status"] == "in_progress"
+
+
+def test_expiry_sweep_never_touches_answers(client, db, admin, student, seed):
+    lesson = _lesson(seed)
+    quiz = seed.quiz(lesson["id"])
+    seed.quiz_submission(
+        quiz["id"],
+        student.id,
+        status="in_progress",
+        started_at="2020-01-01T00:00:00+00:00",
+        deadline_at="2020-01-01T00:10:00+00:00",
+        answers={},
+    )
+
+    client.post("/api/v1/admin/jobs/quiz-expiry", headers=admin.headers)
+
+    assert db.rows("quiz_submissions")[0]["answers"] == {}
+
+
+def test_non_admin_cannot_run_the_expiry_job(client, mentor):
+    response = client.post("/api/v1/admin/jobs/quiz-expiry", headers=mentor.headers)
+
+    assert response.status_code == 403
 
 
 def test_mentor_sees_submission_in_queue_only_for_linked_students(

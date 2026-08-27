@@ -28,6 +28,7 @@ export default function Assessment() {
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, AnswerSubmission>>({});
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     if (!token) return;
@@ -68,7 +69,7 @@ export default function Assessment() {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, retryKey]);
 
   const question = questions[currentIndex];
   const currentAnswer = question ? answers[question.id] : undefined;
@@ -120,6 +121,17 @@ export default function Assessment() {
           <Text style={styles.errorText}>
             {error ?? "No assessment questions are available right now."}
           </Text>
+          {error ? (
+            <PrimaryButton
+              label="Try Again"
+              onPress={() => {
+                setLoading(true);
+                setError(null);
+                setRetryKey((key) => key + 1);
+              }}
+              style={styles.retryButton}
+            />
+          ) : null}
         </View>
       </SafeAreaView>
     );
@@ -198,6 +210,10 @@ const styles = StyleSheet.create({
     color: colors.coral,
     fontSize: 13,
     textAlign: "center",
+  },
+  retryButton: {
+    alignSelf: "center",
+    width: 160,
   },
   actions: {
     flexDirection: "row",

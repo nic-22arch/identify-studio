@@ -7,16 +7,19 @@ import { listMyStudents, type LinkedStudent } from "../../src/api/parent";
 import { Card } from "../../src/components/Card";
 import { EmptyState } from "../../src/components/EmptyState";
 import { EmptyProgress } from "../../src/components/illustrations/EmptyProgress";
+import { NotificationBell } from "../../src/components/NotificationBell";
 import { SectionHeader } from "../../src/components/SectionHeader";
 import { Skeleton } from "../../src/components/Skeleton";
 import { StudentRow } from "../../src/components/StudentRow";
 import { useAuth } from "../../src/hooks/useAuth";
+import { useUnreadNotificationCount } from "../../src/hooks/useUnreadNotificationCount";
 import { colors, spacing } from "../../src/theme/tokens";
 
 export default function ParentStudents() {
   const { token } = useAuth();
   const [loading, setLoading] = useState(true);
   const [students, setStudents] = useState<LinkedStudent[]>([]);
+  const unreadCount = useUnreadNotificationCount();
 
   useEffect(() => {
     if (!token) return;
@@ -35,7 +38,10 @@ export default function ParentStudents() {
   return (
     <SafeAreaView style={styles.fill}>
       <View style={styles.content}>
-        <SectionHeader title="Your Students" />
+        <View style={styles.headerRow}>
+          <SectionHeader title="Your Students" />
+          <NotificationBell unreadCount={unreadCount} onPress={() => router.push("/notifications")} />
+        </View>
 
         {loading ? (
           <View style={styles.skeletonCard}>
@@ -81,6 +87,11 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     paddingBottom: 0,
     gap: spacing.lg,
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   emptyCard: {
     paddingVertical: 32,

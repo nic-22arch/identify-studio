@@ -1,11 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiError } from "../../../../../src/api/client";
-import { listQuizzesForLesson, submitQuiz } from "../../../../../src/api/quizzes";
+import { listQuizzesForLesson, startAttempt, submitAttempt } from "../../../../../src/api/quizzes";
 import { AppModal } from "../../../../../src/components/AppModal";
 import { Card } from "../../../../../src/components/Card";
 import { PrimaryButton } from "../../../../../src/components/PrimaryButton";
@@ -14,28 +14,54 @@ import { Skeleton } from "../../../../../src/components/Skeleton";
 import { TextField } from "../../../../../src/components/TextField";
 import { useAuth } from "../../../../../src/hooks/useAuth";
 import { colors, radii, spacing, typography } from "../../../../../src/theme/tokens";
-import type { Quiz } from "../../../../../src/types/quiz";
+import type { Quiz, QuizSubmission } from "../../../../../src/types/quiz";
+
+function formatRemaining(ms: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
 
 export default function QuizTaking() {
   const { lessonId, quizId } = useLocalSearchParams<{ lessonId: string; quizId: string }>();
   const { token } = useAuth();
   const [loading, setLoading] = useState(true);
   const [quiz, setQuiz] = useState<Quiz | null>(null);
-  const [attemptsUsed, setAttemptsUsed] = useState(0);
+  const [submission, setSubmission] = useState<QuizSubmission | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successVisible, setSuccessVisible] = useState(false);
   const [exhausted, setExhausted] = useState(false);
+  const [remainingMs, setRemainingMs] = useState<number | null>(null);
+  const autoSubmittedRef = useRef(false);
+  const answersRef = useRef<Record<string, string>>({});
 
   useEffect(() => {
-    if (!token || !lessonId) return;
+    answersRef.current = answers;
+  }, [answers]);
+
+  useEffect(() => {
+    if (!token || !lessonId || !quizId) return;
     let cancelled = false;
     (async () => {
-      const quizzes = await listQuizzesForLesson(lessonId, token);
-      if (cancelled) return;
-      setQuiz(quizzes.find((q) => q.id === quizId) ?? null);
-      setLoading(false);
+      try {
+        const [quizzes, attempt] = await Promise.all([
+          listQuizzesForLesson(lessonId, token),
+          startAttempt(quizId, token),
+        ]);
+        if (cancelled) return;
+        setQuiz(quizzes.find((q) => q.id === quizId) ?? null);
+        setSubmission(attempt);
+        setAnswers(attempt.answers);
+      } catch (err) {
+        if (!cancelled && err instanceof ApiError && err.status === 409) {
+          setExhausted(true);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     })();
     return () => {
       cancelled = true;
@@ -43,26 +69,48 @@ export default function QuizTaking() {
   }, [token, lessonId, quizId]);
 
   const attemptsRemaining =
-    quiz?.max_attempts != null ? Math.max(0, quiz.max_attempts - attemptsUsed) : null;
+    quiz?.max_attempts != null && submission
+      ? Math.max(0, quiz.max_attempts - submission.attempt_number + 1)
+      : null;
 
-  const handleSubmit = async () => {
-    if (!token || !quiz) return;
-    setError(null);
-    setSubmitting(true);
-    try {
-      await submitQuiz(quiz.id, answers, token);
-      setSuccessVisible(true);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        setExhausted(true);
-        setAttemptsUsed((n) => n + 1);
-      } else {
+  const doSubmit = useCallback(
+    async (currentAnswers: Record<string, string>) => {
+      if (!token || !submission) return;
+      setError(null);
+      setSubmitting(true);
+      try {
+        await submitAttempt(submission.id, currentAnswers, token);
+        setSuccessVisible(true);
+      } catch (err) {
         setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+      } finally {
+        setSubmitting(false);
       }
-    } finally {
-      setSubmitting(false);
-    }
-  };
+    },
+    [token, submission],
+  );
+
+  // Countdown, always derived from the server's deadline_at — never a locally
+  // stored start time, so the client can't just claim it started later.
+  useEffect(() => {
+    if (!submission?.deadline_at) return;
+    const deadline = new Date(submission.deadline_at).getTime();
+
+    const tick = () => {
+      const remaining = deadline - Date.now();
+      setRemainingMs(remaining);
+      if (remaining <= 0 && !autoSubmittedRef.current) {
+        autoSubmittedRef.current = true;
+        doSubmit(answersRef.current);
+      }
+    };
+
+    tick();
+    const interval = setInterval(tick, 1000);
+    return () => clearInterval(interval);
+  }, [submission?.deadline_at, doSubmit]);
+
+  const handleSubmit = () => doSubmit(answers);
 
   const allAnswered = quiz ? quiz.questions.every((q) => (answers[q.id] ?? "").trim().length > 0) : false;
 
@@ -73,6 +121,11 @@ export default function QuizTaking() {
           <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
         </Pressable>
         <SectionHeader title={quiz?.title ?? "Quiz"} />
+        {remainingMs !== null ? (
+          <Text style={[styles.timer, remainingMs < 60000 && styles.timerUrgent]}>
+            {formatRemaining(remainingMs)}
+          </Text>
+        ) : null}
       </View>
 
       {loading ? (
@@ -133,6 +186,13 @@ export default function QuizTaking() {
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
+          {!allAnswered && quiz ? (
+            <Text style={styles.answeredHint}>
+              {quiz.questions.filter((q) => (answers[q.id] ?? "").trim().length > 0).length} of{" "}
+              {quiz.questions.length} answered
+            </Text>
+          ) : null}
+
           <PrimaryButton
             label="Submit Quiz"
             onPress={handleSubmit}
@@ -175,6 +235,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.backgroundAlt,
     alignItems: "center",
     justifyContent: "center",
+  },
+  timer: {
+    marginLeft: "auto",
+    color: colors.textSecondary,
+    fontSize: 15,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  timerUrgent: {
+    color: colors.coral,
   },
   content: {
     flex: 1,
@@ -235,6 +305,11 @@ const styles = StyleSheet.create({
   },
   error: {
     color: colors.coral,
+    fontSize: 13,
+    textAlign: "center",
+  },
+  answeredHint: {
+    color: colors.textMuted,
     fontSize: 13,
     textAlign: "center",
   },

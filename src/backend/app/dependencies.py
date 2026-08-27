@@ -57,13 +57,25 @@ def get_current_user(
     if response is None or response.user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token.")
 
-    role = response.user.user_metadata.get("role")
+    metadata = response.user.user_metadata
+    role = metadata.get("role")
     try:
-        return CurrentUser(id=response.user.id, role=Role(role))
+        current_user = CurrentUser(id=response.user.id, role=Role(role))
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="User has no valid role assigned."
         ) from exc
+
+    # Self-registered mentor/admin accounts stay pending until an existing
+    # admin approves them (ADR-017) — blocks every protected endpoint, not
+    # just login, since a token could already have been issued at sign-up.
+    if current_user.role in (Role.MENTOR, Role.ADMIN) and not metadata.get("approved", True):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account is pending administrator approval.",
+        )
+
+    return current_user
 
 
 def get_current_user_id(current_user: CurrentUser = Depends(get_current_user)) -> str:

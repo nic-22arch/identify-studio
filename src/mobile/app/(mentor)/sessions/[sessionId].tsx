@@ -4,7 +4,12 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { addSessionNote, completeSession, listSessions } from "../../../src/api/mentor";
+import {
+  addSessionNote,
+  completeSession,
+  listSessionNotes,
+  listSessions,
+} from "../../../src/api/mentor";
 import { Badge } from "../../../src/components/Badge";
 import { Card } from "../../../src/components/Card";
 import { PrimaryButton } from "../../../src/components/PrimaryButton";
@@ -13,7 +18,7 @@ import { Skeleton } from "../../../src/components/Skeleton";
 import { TextField } from "../../../src/components/TextField";
 import { useAuth } from "../../../src/hooks/useAuth";
 import { colors, spacing, statusColors } from "../../../src/theme/tokens";
-import type { MentorSession, SessionStatus } from "../../../src/types/mentor";
+import type { MentorSession, SessionNote, SessionStatus } from "../../../src/types/mentor";
 
 const SESSION_STATUS_LABEL: Record<SessionStatus, string> = {
   scheduled: "Scheduled",
@@ -30,14 +35,19 @@ export default function MentorSessionDetail() {
   const [noteText, setNoteText] = useState("");
   const [savingNote, setSavingNote] = useState(false);
   const [noteSaved, setNoteSaved] = useState(false);
+  const [notes, setNotes] = useState<SessionNote[]>([]);
 
   useEffect(() => {
     if (!token || !sessionId) return;
     let cancelled = false;
     (async () => {
-      const sessions = await listSessions(token);
+      const [sessions, sessionNotes] = await Promise.all([
+        listSessions(token),
+        listSessionNotes(sessionId, token),
+      ]);
       if (cancelled) return;
       setSession(sessions.find((s) => s.id === sessionId) ?? null);
+      setNotes(sessionNotes);
       setLoading(false);
     })();
     return () => {
@@ -60,7 +70,8 @@ export default function MentorSessionDetail() {
     if (!token || !session || !noteText.trim()) return;
     setSavingNote(true);
     try {
-      await addSessionNote(session.id, noteText.trim(), token);
+      const saved = await addSessionNote(session.id, noteText.trim(), token);
+      setNotes((prev) => [...prev, saved]);
       setNoteText("");
       setNoteSaved(true);
     } finally {
@@ -117,6 +128,27 @@ export default function MentorSessionDetail() {
                 style={styles.saveNoteBtn}
               />
             </Card>
+          </View>
+
+          <View style={styles.noteSection}>
+            <Text style={styles.groupTitle}>Notes History</Text>
+            {notes.length === 0 ? (
+              <Text style={styles.emptyText}>No notes recorded for this session yet.</Text>
+            ) : (
+              <Card style={styles.notesHistoryCard}>
+                {notes.map((note, i) => (
+                  <View
+                    key={note.id}
+                    style={[styles.noteRow, i === notes.length - 1 && styles.noteRowLast]}
+                  >
+                    <Text style={styles.noteText}>{note.note_text}</Text>
+                    <Text style={styles.noteDate}>
+                      {new Date(note.created_at).toLocaleString()}
+                    </Text>
+                  </View>
+                ))}
+              </Card>
+            )}
           </View>
         </ScrollView>
       )}
@@ -188,5 +220,32 @@ const styles = StyleSheet.create({
   },
   saveNoteBtn: {
     marginTop: spacing.sm,
+  },
+  emptyText: {
+    color: colors.textMuted,
+    fontSize: 13,
+  },
+  notesHistoryCard: {
+    gap: 0,
+  },
+  noteRow: {
+    gap: 4,
+    paddingBottom: spacing.sm,
+    marginBottom: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  noteRowLast: {
+    paddingBottom: 0,
+    marginBottom: 0,
+    borderBottomWidth: 0,
+  },
+  noteText: {
+    color: colors.textPrimary,
+    fontSize: 14,
+  },
+  noteDate: {
+    color: colors.textMuted,
+    fontSize: 11,
   },
 });

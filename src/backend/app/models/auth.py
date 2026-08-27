@@ -25,16 +25,6 @@ class RegisterRequest(BaseModel):
             raise ValueError("Password must be at least 8 characters")
         return v
 
-    @field_validator("role")
-    @classmethod
-    def role_must_be_self_registrable(cls, v: Role) -> Role:
-        if v not in (Role.STUDENT, Role.PARENT):
-            raise ValueError(
-                "Only student and parent accounts can self-register; "
-                "mentor and admin accounts are created by an administrator."
-            )
-        return v
-
     @model_validator(mode="after")
     def student_requires_parental_consent(self) -> "RegisterRequest":
         # NFR-005: student age range 12–18 requires parental consent + a contact email.

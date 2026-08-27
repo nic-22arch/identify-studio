@@ -103,3 +103,43 @@ def test_student_cannot_record_notes(client, seed, mentor, student):
     )
 
     assert response.status_code == 403
+
+
+def test_mentor_lists_notes_for_their_session(client, seed, mentor, student):
+    session = seed.mentor_session(mentor.id, student.id)
+    client.post(
+        f"/api/v1/mentor/sessions/{session['id']}/notes",
+        json={"note_text": "First note."},
+        headers=mentor.headers,
+    )
+    client.post(
+        f"/api/v1/mentor/sessions/{session['id']}/notes",
+        json={"note_text": "Second note."},
+        headers=mentor.headers,
+    )
+
+    response = client.get(f"/api/v1/mentor/sessions/{session['id']}/notes", headers=mentor.headers)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body) == 2
+    assert [n["note_text"] for n in body] == ["First note.", "Second note."]
+
+
+def test_mentor_cannot_list_notes_for_another_mentors_session(
+    client, seed, mentor, student, make_user
+):
+    other_mentor = make_user("mentor")
+    session = seed.mentor_session(other_mentor.id, student.id)
+
+    response = client.get(f"/api/v1/mentor/sessions/{session['id']}/notes", headers=mentor.headers)
+
+    assert response.status_code == 403
+
+
+def test_listing_notes_for_unknown_session_returns_404(client, mentor):
+    response = client.get(
+        "/api/v1/mentor/sessions/does-not-exist/notes", headers=mentor.headers
+    )
+
+    assert response.status_code == 404

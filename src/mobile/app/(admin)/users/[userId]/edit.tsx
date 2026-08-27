@@ -57,7 +57,7 @@ export default function EditUser() {
       await updateUser(user.id, { full_name: fullName.trim(), role }, token);
       router.back();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+      setError(err instanceof ApiError ? err.message : "Couldn't save changes. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -114,6 +114,19 @@ export default function EditUser() {
               disabled={!fullName.trim()}
               style={styles.saveBtn}
             />
+            {user.role === "student" ? (
+              <PrimaryButton
+                label="View Assessment Result"
+                onPress={() =>
+                  router.push({
+                    pathname: "/(admin)/students/[studentId]/result",
+                    params: { studentId: user.id },
+                  })
+                }
+                variant="gold"
+                style={styles.viewResultBtn}
+              />
+            ) : null}
             <PrimaryButton
               label="Deactivate User"
               onPress={() => setConfirmVisible(true)}
@@ -200,6 +213,9 @@ const styles = StyleSheet.create({
   },
   saveBtn: {
     marginTop: spacing.lg,
+  },
+  viewResultBtn: {
+    marginTop: spacing.sm,
   },
   deactivateBtn: {
     marginTop: spacing.sm,

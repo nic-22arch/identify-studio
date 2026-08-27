@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
 
@@ -21,6 +21,7 @@ def _quiz_row_from(body: QuizRequest) -> dict:
         "instructions": body.instructions,
         "questions": [q.model_dump() for q in body.questions],
         "max_attempts": body.max_attempts,
+        "time_limit_minutes": body.time_limit_minutes,
     }
 
 
@@ -60,38 +61,110 @@ def _get_quiz(client: Client, quiz_id: str) -> Quiz:
     return Quiz(**response.data[0])
 
 
-def submit_quiz(
-    client: Client, quiz_id: str, student_id: str, body: SubmitQuizRequest
-) -> QuizSubmission:
+_FINALIZED_STATUSES = ("submitted", "graded", "expired")
+
+
+def start_attempt(client: Client, quiz_id: str, student_id: str) -> QuizSubmission:
     quiz = _get_quiz(client, quiz_id)
 
     existing_response = (
         client.table("quiz_submissions")
-        .select("attempt_number")
+        .select("*")
         .eq("quiz_id", quiz_id)
         .eq("student_id", student_id)
         .execute()
     )
-    attempt_count = len(existing_response.data)
-    if quiz.max_attempts is not None and attempt_count >= quiz.max_attempts:
+    existing_rows = existing_response.data
+    finalized_count = sum(1 for row in existing_rows if row["status"] in _FINALIZED_STATUSES)
+    if quiz.max_attempts is not None and finalized_count >= quiz.max_attempts:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Maximum number of attempts reached for this quiz.",
         )
 
+    # Resume an attempt already in progress rather than restarting the clock —
+    # matters if the app relaunches mid-quiz.
+    in_progress = next((row for row in existing_rows if row["status"] == "in_progress"), None)
+    if in_progress is not None:
+        return QuizSubmission(**in_progress)
+
+    now = datetime.now(UTC)
+    deadline_at = (
+        (now + timedelta(minutes=quiz.time_limit_minutes)).isoformat()
+        if quiz.time_limit_minutes is not None
+        else None
+    )
     response = (
         client.table("quiz_submissions")
         .insert(
             {
                 "quiz_id": quiz_id,
                 "student_id": student_id,
-                "attempt_number": attempt_count + 1,
-                "answers": body.answers,
+                "attempt_number": finalized_count + 1,
+                "answers": {},
+                "status": "in_progress",
+                "started_at": now.isoformat(),
+                "deadline_at": deadline_at,
             }
         )
         .execute()
     )
     return QuizSubmission(**response.data[0])
+
+
+def submit_attempt(
+    client: Client, submission_id: str, student_id: str, body: SubmitQuizRequest
+) -> QuizSubmission:
+    submission = _get_submission(client, submission_id)
+    if submission["student_id"] != student_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your attempt.")
+    if submission["status"] != "in_progress":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="This attempt has already been submitted."
+        )
+
+    # Deliberately doesn't reject a late submission — if it's still in_progress,
+    # the expiry sweep hasn't reached it yet, and honoring it matches
+    # "auto-submit whatever's answered" rather than punishing the student.
+    response = (
+        client.table("quiz_submissions")
+        .update(
+            {
+                "answers": body.answers,
+                "status": "submitted",
+                "submitted_at": datetime.now(UTC).isoformat(),
+            }
+        )
+        .eq("id", submission_id)
+        .execute()
+    )
+    return QuizSubmission(**response.data[0])
+
+
+def expire_abandoned_attempts(admin_client: Client) -> int:
+    """Marks in-progress attempts past their deadline as expired. Mirrors
+    `notification_service.send_upcoming_session_reminders`'s shape — this
+    backend has no cron of its own (ADR-012), so this is meant to be invoked
+    periodically by an external scheduler hitting `POST /admin/jobs/quiz-expiry`.
+    Never touches `answers` — an abandoned attempt's last-synced answers
+    (possibly none) are all that were ever received."""
+    now = datetime.now(UTC)
+    response = (
+        admin_client.table("quiz_submissions").select("*").eq("status", "in_progress").execute()
+    )
+
+    expired_count = 0
+    for row in response.data:
+        if row["deadline_at"] is None:
+            continue
+        if datetime.fromisoformat(row["deadline_at"]) >= now:
+            continue
+        admin_client.table("quiz_submissions").update({"status": "expired"}).eq(
+            "id", row["id"]
+        ).execute()
+        expired_count += 1
+
+    return expired_count
 
 
 def list_my_submissions(client: Client, student_id: str) -> list[QuizSubmission]:

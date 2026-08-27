@@ -21,6 +21,12 @@ def test_user_without_role_metadata_returns_401(client, make_user):
     assert response.json()["detail"] == "User has no valid role assigned."
 
 
+def test_pending_mentor_blocked_on_any_protected_route(client, pending_mentor):
+    response = client.get("/api/v1/mentor/sessions", headers=pending_mentor.headers)
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Your account is pending administrator approval."
+
+
 @pytest.mark.parametrize(
     ("method", "path"),
     [

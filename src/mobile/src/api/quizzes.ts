@@ -5,13 +5,17 @@ export async function listQuizzesForLesson(lessonId: string, token: string): Pro
   return apiRequest<Quiz[]>(`/quizzes/lesson/${lessonId}`, { token });
 }
 
-export async function submitQuiz(
-  quizId: string,
+export async function startAttempt(quizId: string, token: string): Promise<QuizSubmission> {
+  return apiRequest<QuizSubmission>(`/quizzes/${quizId}/attempts`, { method: "POST", token });
+}
+
+export async function submitAttempt(
+  submissionId: string,
   answers: Record<string, string>,
   token: string,
 ): Promise<QuizSubmission> {
-  return apiRequest<QuizSubmission>(`/quizzes/${quizId}/submissions`, {
-    method: "POST",
+  return apiRequest<QuizSubmission>(`/quizzes/attempts/${submissionId}/submit`, {
+    method: "PATCH",
     body: { answers },
     token,
   });

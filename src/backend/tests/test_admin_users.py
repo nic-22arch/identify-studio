@@ -32,7 +32,19 @@ def test_admin_creates_a_mentor_account(client, fake_supabase_client, admin):
     body = response.json()
     assert body["email"] == "new.mentor@example.com"
     assert body["role"] == "mentor"
+    assert body["approved"] is True
     assert "new.mentor@example.com" in fake_supabase_client.auth.users_by_email
+    metadata = fake_supabase_client.auth.users_by_email["new.mentor@example.com"]["user_metadata"]
+    assert metadata["approved"] is True
+
+
+def test_admin_lists_only_pending_users(client, admin, mentor, pending_mentor):
+    response = client.get("/api/v1/admin/users?pending=true", headers=admin.headers)
+
+    assert response.status_code == 200
+    emails = {user["email"] for user in response.json()}
+    assert pending_mentor.email in emails
+    assert mentor.email not in emails
 
 
 def test_admin_creating_a_duplicate_email_returns_400(client, admin, student):
@@ -101,6 +113,34 @@ def test_admin_updating_unknown_user_returns_404(client, admin):
     )
 
     assert response.status_code == 404
+
+
+def test_admin_approves_a_pending_mentor(client, fake_supabase_client, admin, pending_mentor):
+    response = client.post(
+        f"/api/v1/admin/users/{pending_mentor.id}/approve", headers=admin.headers
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["approved"] is True
+    metadata = fake_supabase_client.auth.users_by_id[pending_mentor.id]["user_metadata"]
+    assert metadata["approved"] is True
+
+
+def test_admin_approving_unknown_user_returns_404(client, admin):
+    response = client.post(
+        "/api/v1/admin/users/does-not-exist/approve", headers=admin.headers
+    )
+
+    assert response.status_code == 404
+
+
+def test_non_admin_cannot_approve_users(client, parent, pending_mentor):
+    response = client.post(
+        f"/api/v1/admin/users/{pending_mentor.id}/approve", headers=parent.headers
+    )
+
+    assert response.status_code == 403
 
 
 def test_admin_deactivates_a_user(client, fake_supabase_client, admin, student):

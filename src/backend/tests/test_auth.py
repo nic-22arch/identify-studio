@@ -6,7 +6,7 @@ def test_register_with_short_password_returns_422(client):
     assert response.status_code == 422
 
 
-def test_register_with_mentor_role_returns_422(client):
+def test_register_with_mentor_role_is_pending_and_gets_no_token(client):
     response = client.post(
         "/api/v1/auth/register",
         json={
@@ -16,10 +16,14 @@ def test_register_with_mentor_role_returns_422(client):
             "role": "mentor",
         },
     )
-    assert response.status_code == 422
+    assert response.status_code == 201
+    body = response.json()
+    assert body["access_token"] == ""
+    assert body["user"]["role"] == "mentor"
+    assert body["user"]["approved"] is False
 
 
-def test_register_with_admin_role_returns_422(client):
+def test_register_with_admin_role_is_pending_and_gets_no_token(client):
     response = client.post(
         "/api/v1/auth/register",
         json={
@@ -29,7 +33,11 @@ def test_register_with_admin_role_returns_422(client):
             "role": "admin",
         },
     )
-    assert response.status_code == 422
+    assert response.status_code == 201
+    body = response.json()
+    assert body["access_token"] == ""
+    assert body["user"]["role"] == "admin"
+    assert body["user"]["approved"] is False
 
 
 def test_register_student_without_parental_consent_returns_422(client):
@@ -94,6 +102,46 @@ def test_login_success_returns_200(client):
     )
     assert response.status_code == 200
     assert response.json()["access_token"] == "token-login@example.com"
+
+
+def test_login_with_pending_mentor_returns_403(client):
+    payload = {
+        "email": "pending-mentor@example.com",
+        "password": "longenough",
+        "full_name": "Pending Mentor",
+        "role": "mentor",
+    }
+    client.post("/api/v1/auth/register", json=payload)
+
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": payload["email"], "password": payload["password"]},
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Your account is pending administrator approval."
+
+
+def test_login_with_approved_mentor_returns_200(client, fake_supabase_client):
+    payload = {
+        "email": "approved-mentor@example.com",
+        "password": "longenough",
+        "full_name": "Approved Mentor",
+        "role": "mentor",
+    }
+    client.post("/api/v1/auth/register", json=payload)
+    user_id = next(
+        record["id"]
+        for record in fake_supabase_client.auth.users_by_id.values()
+        if record["email"] == payload["email"]
+    )
+    fake_supabase_client.auth.users_by_id[user_id]["user_metadata"]["approved"] = True
+
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": payload["email"], "password": payload["password"]},
+    )
+    assert response.status_code == 200
+    assert response.json()["access_token"] == f"token-{payload['email']}"
 
 
 def test_login_invalid_credentials_returns_401(client):

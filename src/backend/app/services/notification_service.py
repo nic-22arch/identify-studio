@@ -4,9 +4,10 @@ from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 
 import httpx
+from fastapi import HTTPException, status
 
 from app import dependencies
-from app.models.notification import Notification
+from app.models.notification import Notification, NotificationBroadcastRequest
 from supabase import Client
 
 # Provider choice (see ADR-012): Expo push (the mobile app is already Expo, and
@@ -21,9 +22,11 @@ _EVENT_TITLES: dict[str, str] = {
     "shs_assessment_scored": "Your SHS Course Pathway result is ready",
     "enrollment_created": "You've been enrolled",
     "quiz_graded": "Your quiz was graded",
+    "assignment_graded": "Your assignment was graded",
     "session_rescheduled": "Session rescheduled",
     "session_cancelled": "Session cancelled",
     "session_reminder": "Upcoming session reminder",
+    "admin_broadcast": "Announcement from IDENTIFY Studio",
 }
 
 # Maps an event_type to the NotificationPreferences flag (app/models/user.py)
@@ -32,6 +35,7 @@ _EVENT_PREFERENCE_MAP: dict[str, str] = {
     "assessment_scored": "assessment_results",
     "shs_assessment_scored": "assessment_results",
     "quiz_graded": "assessment_results",
+    "assignment_graded": "assessment_results",
     "enrollment_created": "program_updates",
     "session_rescheduled": "session_reminders",
     "session_cancelled": "session_reminders",
@@ -175,3 +179,43 @@ def list_notifications(client: Client, user_id: str) -> list[Notification]:
         .execute()
     )
     return [Notification(**row) for row in response.data]
+
+
+def mark_read(client: Client, user_id: str, notification_id: str) -> Notification:
+    response = (
+        client.table("notifications")
+        .update({"read_at": datetime.now(UTC).isoformat()})
+        .eq("id", notification_id)
+        .eq("user_id", user_id)
+        .execute()
+    )
+    if not response.data:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notification not found.")
+    return Notification(**response.data[0])
+
+
+def mark_all_read(client: Client, user_id: str) -> int:
+    response = (
+        client.table("notifications")
+        .update({"read_at": datetime.now(UTC).isoformat()})
+        .eq("user_id", user_id)
+        .execute()
+    )
+    return len(response.data)
+
+
+def broadcast(admin_client: Client, body: NotificationBroadcastRequest) -> int:
+    # Local import avoids a module-level cycle risk between the two services.
+    from app.services import admin_user_service
+
+    if body.user_id is not None:
+        recipient_ids = [body.user_id]
+    else:
+        recipient_ids = [
+            user.id for user in admin_user_service.list_users(admin_client, body.role)
+        ]
+
+    for recipient_id in recipient_ids:
+        notify(admin_client, recipient_id, "admin_broadcast", body.message)
+
+    return len(recipient_ids)

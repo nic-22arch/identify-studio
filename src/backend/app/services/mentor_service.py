@@ -6,6 +6,7 @@ from app.models.mentor import (
     CreateSessionRequest,
     ManagedStudent,
     MentorDashboardSummary,
+    MentorLink,
     MentorSession,
     SessionNote,
     SessionStatus,
@@ -180,6 +181,30 @@ def add_session_note(client: Client, session_id: str, mentor_id: str, note_text:
     return SessionNote(**response.data[0])
 
 
+def list_notes_for_session(client: Client, session_id: str, mentor_id: str) -> list[SessionNote]:
+    _get_owned_session(client, session_id, mentor_id)
+    response = (
+        client.table("session_notes")
+        .select("*")
+        .eq("session_id", session_id)
+        .order("created_at")
+        .execute()
+    )
+    return [SessionNote(**row) for row in response.data]
+
+
+def list_notes_for_session_admin(client: Client, session_id: str) -> list[SessionNote]:
+    _get_session(client, session_id)
+    response = (
+        client.table("session_notes")
+        .select("*")
+        .eq("session_id", session_id)
+        .order("created_at")
+        .execute()
+    )
+    return [SessionNote(**row) for row in response.data]
+
+
 def create_link(client: Client, mentor_id: str, student_id: str) -> dict:
     response = (
         client.table("mentor_links")
@@ -191,6 +216,27 @@ def create_link(client: Client, mentor_id: str, student_id: str) -> dict:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Could not create mentor link."
         )
     return response.data[0]
+
+
+def list_all_links(client: Client) -> list[MentorLink]:
+    response = client.table("mentor_links").select("*").execute()
+    return [MentorLink(**row) for row in response.data]
+
+
+def update_link(client: Client, link_id: str, student_id: str) -> MentorLink:
+    response = (
+        client.table("mentor_links")
+        .update({"student_id": student_id})
+        .eq("id", link_id)
+        .execute()
+    )
+    if not response.data:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Mentor link not found.")
+    return MentorLink(**response.data[0])
+
+
+def delete_link(client: Client, link_id: str) -> None:
+    client.table("mentor_links").delete().eq("id", link_id).execute()
 
 
 def list_managed_students(client: Client, mentor_id: str) -> list[ManagedStudent]:

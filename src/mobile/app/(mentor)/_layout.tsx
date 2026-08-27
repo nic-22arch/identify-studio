@@ -21,6 +21,13 @@ const MENTOR_TABS: TabConfig[] = [
     icon: "checkmark-done-outline",
     iconActive: "checkmark-done",
   },
+  {
+    name: "assignments",
+    href: "/(mentor)/assignments",
+    label: "Assignments",
+    icon: "clipboard-outline",
+    iconActive: "clipboard",
+  },
   { name: "profile", href: "/(mentor)/profile", label: "Profile", icon: "person-outline", iconActive: "person" },
 ];
 

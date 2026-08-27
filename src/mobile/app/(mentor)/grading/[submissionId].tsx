@@ -107,7 +107,7 @@ export default function GradeSubmission() {
             <Card>
               <Text style={styles.groupTitle}>Already Graded</Text>
               <Text style={styles.infoMeta}>
-                Score: {submission.score} · {submission.feedback || "No feedback left"}
+                Score: {submission.score} · {submission.feedback || "No feedback yet"}
               </Text>
             </Card>
           ) : (

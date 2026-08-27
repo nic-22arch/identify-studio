@@ -14,6 +14,15 @@ export async function login(email: string, password: string): Promise<AuthRespon
   });
 }
 
+export async function register(body: {
+  email: string;
+  password: string;
+  full_name: string;
+  role: "mentor" | "admin";
+}): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>("/auth/register", { method: "POST", body });
+}
+
 export async function logout(token: string): Promise<void> {
   await apiRequest<void>("/auth/logout", { method: "POST", token });
 }

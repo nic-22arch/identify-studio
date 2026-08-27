@@ -96,6 +96,7 @@ function CreateQuizForm({
   const [title, setTitle] = useState("");
   const [instructions, setInstructions] = useState("");
   const [maxAttempts, setMaxAttempts] = useState("");
+  const [timeLimit, setTimeLimit] = useState("");
   const [questions, setQuestions] = useState<DraftQuestion[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -111,10 +112,12 @@ function CreateQuizForm({
         instructions: instructions || undefined,
         questions: draftsToQuestions(questions),
         max_attempts: maxAttempts ? Number(maxAttempts) : null,
+        time_limit_minutes: timeLimit ? Number(timeLimit) : null,
       });
       setTitle("");
       setInstructions("");
       setMaxAttempts("");
+      setTimeLimit("");
       setQuestions([]);
       onCreated();
     } catch (err) {
@@ -129,7 +132,7 @@ function CreateQuizForm({
       <div className="section-heading" style={{ marginTop: 0 }}>
         Create quiz for this lesson
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr", gap: 16 }}>
         <div className="form-field">
           <label htmlFor="quiz-title">Title</label>
           <input id="quiz-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -142,6 +145,16 @@ function CreateQuizForm({
             min={1}
             value={maxAttempts}
             onChange={(e) => setMaxAttempts(e.target.value)}
+          />
+        </div>
+        <div className="form-field">
+          <label htmlFor="quiz-time-limit">Time limit, minutes (blank = untimed)</label>
+          <input
+            id="quiz-time-limit"
+            type="number"
+            min={1}
+            value={timeLimit}
+            onChange={(e) => setTimeLimit(e.target.value)}
           />
         </div>
       </div>
@@ -243,6 +256,7 @@ export function AdminQuizzesPage() {
                   <th>Title</th>
                   <th>Questions</th>
                   <th>Max attempts</th>
+                  <th>Time limit</th>
                   <th></th>
                 </tr>
               </thead>
@@ -252,6 +266,7 @@ export function AdminQuizzesPage() {
                     <td>{quiz.title}</td>
                     <td>{quiz.questions.length}</td>
                     <td>{quiz.max_attempts ?? "Unlimited"}</td>
+                    <td>{quiz.time_limit_minutes ? `${quiz.time_limit_minutes} min` : "Untimed"}</td>
                     <td>
                       <button className="btn btn-secondary" type="button" onClick={() => handleDelete(quiz.id)}>
                         Delete

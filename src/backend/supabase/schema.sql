@@ -172,25 +172,91 @@ create table if not exists quizzes (
     instructions text,
     questions jsonb not null default '[]', -- [{id, prompt, question_type: short_answer|multiple_choice, options?: [{id,label}]}]
     max_attempts int, -- null = unlimited retakes
+    time_limit_minutes int, -- null = untimed (client request, Aug 2026)
     created_at timestamptz not null default now()
 );
 
+-- status: in_progress (attempt started, not yet submitted) -> submitted -> graded,
+-- or in_progress -> expired (deadline passed, never submitted; see
+-- quiz_service.expire_abandoned_attempts). Timed-quiz support, Aug 2026.
 create table if not exists quiz_submissions (
     id uuid primary key default gen_random_uuid(),
     quiz_id uuid not null references quizzes (id),
     student_id uuid not null references auth.users (id),
     attempt_number int not null default 1,
     answers jsonb not null default '{}', -- {question_id: answer_text_or_option_id}
-    status text not null default 'submitted' check (status in ('submitted', 'graded')),
+    status text not null default 'submitted'
+        check (status in ('in_progress', 'submitted', 'graded', 'expired')),
     score numeric,
     feedback text,
     graded_by uuid references auth.users (id),
+    started_at timestamptz,
+    deadline_at timestamptz, -- null = untimed attempt
     submitted_at timestamptz not null default now(),
     graded_at timestamptz
 );
 
 create index if not exists quiz_submissions_lookup_idx
     on quiz_submissions (quiz_id, student_id, attempt_number desc);
+
+-- Assignments (client request, Aug 2026): a richer, per-student-targeted
+-- sibling to quizzes — mentor-authored, assigned to specific students (not
+-- curriculum-wide like quizzes), with file attachments both ways. Storage
+-- bucket is private (see app/main.py's lifespan), unlike the public avatars
+-- bucket, since this is schoolwork belonging to minors (NFR-005) — reads go
+-- through a short-lived signed URL, not a permanent public one.
+
+create table if not exists assignments (
+    id uuid primary key default gen_random_uuid(),
+    mentor_id uuid not null references auth.users (id),
+    title text not null,
+    instructions text,
+    rubric text, -- free text, not structured multi-criterion scoring (matches quiz grading's shape)
+    due_date timestamptz not null,
+    created_at timestamptz not null default now()
+);
+
+create table if not exists assignment_targets (
+    id uuid primary key default gen_random_uuid(),
+    assignment_id uuid not null references assignments (id) on delete cascade,
+    student_id uuid not null references auth.users (id),
+    created_at timestamptz not null default now(),
+    unique (assignment_id, student_id)
+);
+
+create table if not exists assignment_attachments (
+    id uuid primary key default gen_random_uuid(),
+    assignment_id uuid not null references assignments (id) on delete cascade,
+    file_path text not null,
+    file_name text not null,
+    content_type text,
+    uploaded_at timestamptz not null default now()
+);
+
+-- Single current submission per student per assignment — assignments aren't
+-- retake-based like quizzes, so resubmission (pre-grading) is an upsert
+-- rather than a new attempt row.
+create table if not exists assignment_submissions (
+    id uuid primary key default gen_random_uuid(),
+    assignment_id uuid not null references assignments (id) on delete cascade,
+    student_id uuid not null references auth.users (id),
+    status text not null default 'submitted' check (status in ('submitted', 'graded')),
+    score numeric,
+    feedback text,
+    graded_by uuid references auth.users (id),
+    submitted_at timestamptz not null default now(),
+    graded_at timestamptz,
+    unique (assignment_id, student_id)
+);
+
+create table if not exists assignment_submission_attachments (
+    id uuid primary key default gen_random_uuid(),
+    submission_id uuid not null references assignment_submissions (id) on delete cascade,
+    file_path text not null,
+    file_name text not null,
+    content_type text,
+    uploaded_at timestamptz not null default now()
+);
 
 -- Row Level Security (see migrations/20260817120000_enable_rls.sql for the
 -- full rationale). The anon+JWT client is authorized per-row from here on;
@@ -278,6 +344,11 @@ create policy assessment_results_insert on assessment_results
     for insert with check (exists (
         select 1 from assessment_attempts a where a.id = attempt_id and a.student_id = auth.uid()
     ));
+
+-- Lets an admin correct a student's stored assessment result (pathway scores,
+-- primary pathway, secondary strengths) after the fact.
+create policy assessment_results_admin_update on assessment_results
+    for update using (is_admin()) with check (is_admin());
 
 alter table enrollments enable row level security;
 
@@ -386,6 +457,10 @@ create policy notifications_select on notifications
 
 create policy notifications_insert on notifications
     for insert with check (user_id = auth.uid() or is_admin());
+
+-- Enables mark-as-read — notifications previously had no UPDATE policy at all.
+create policy notifications_update on notifications
+    for update using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 alter table quizzes enable row level security;
 create policy quizzes_select_any on quizzes for select using (true);

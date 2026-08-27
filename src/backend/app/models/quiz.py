@@ -22,6 +22,7 @@ class QuizRequest(BaseModel):
     instructions: str | None = None
     questions: list[QuizQuestion] = []
     max_attempts: int | None = None
+    time_limit_minutes: int | None = None
 
 
 class QuizUpdateRequest(BaseModel):
@@ -29,6 +30,7 @@ class QuizUpdateRequest(BaseModel):
     instructions: str | None = None
     questions: list[QuizQuestion] | None = None
     max_attempts: int | None = None
+    time_limit_minutes: int | None = None
 
 
 class Quiz(BaseModel):
@@ -38,11 +40,16 @@ class Quiz(BaseModel):
     instructions: str | None = None
     questions: list[QuizQuestion]
     max_attempts: int | None = None
+    time_limit_minutes: int | None = None
     created_at: str
 
 
 class SubmitQuizRequest(BaseModel):
     answers: dict[str, str]
+
+
+class QuizExpiryJobResult(BaseModel):
+    expired: int
 
 
 class GradeSubmissionRequest(BaseModel):
@@ -51,8 +58,10 @@ class GradeSubmissionRequest(BaseModel):
 
 
 class SubmissionStatus(StrEnum):
+    IN_PROGRESS = "in_progress"
     SUBMITTED = "submitted"
     GRADED = "graded"
+    EXPIRED = "expired"
 
 
 class QuizSubmission(BaseModel):
@@ -65,5 +74,7 @@ class QuizSubmission(BaseModel):
     score: float | None = None
     feedback: str | None = None
     graded_by: str | None = None
+    started_at: str | None = None
+    deadline_at: str | None = None
     submitted_at: str
     graded_at: str | None = None
