@@ -34,7 +34,7 @@ from app.models.program_module import (
     ProgramModule,
     ProgramModuleRequest,
 )
-from app.models.quiz import Quiz, QuizRequest, QuizUpdateRequest
+from app.models.quiz import Quiz, QuizExpiryJobResult, QuizRequest, QuizUpdateRequest
 from app.models.shs_assessment import (
     SHSQuestion,
     SHSQuestionRequest,
@@ -128,6 +128,28 @@ def list_session_notes(
     client: Client = Depends(get_supabase_client),
 ) -> list[SessionNote]:
     return mentor_service.list_notes_for_session_admin(client, session_id)
+
+
+@router.get("/students/{student_id}/dashboard", response_model=DashboardResponse)
+def view_student_dashboard(
+    student_id: str,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> DashboardResponse:
+    """No ownership check — admin can view any student's dashboard, unlike the
+    parent/mentor routes which wrap this same service call after their own
+    link check."""
+    return dashboard_service.get_dashboard(client, student_id)
+
+
+@router.patch("/assessment-results/{attempt_id}", response_model=AssessmentResult)
+def override_assessment_result(
+    attempt_id: str,
+    body: AssessmentResultOverrideRequest,
+    _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
+    client: Client = Depends(get_supabase_client),
+) -> AssessmentResult:
+    return assessment_service.override_result(client, attempt_id, body)
 
 
 @router.post("/questions", response_model=Question, status_code=status.HTTP_201_CREATED)

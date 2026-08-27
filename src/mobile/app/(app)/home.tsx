@@ -274,7 +274,7 @@ export default function Home() {
                 title="SHS Course Pathway"
                 body="Take a short assessment to get a recommended SHS elective programme."
                 ctaLabel="Take the SHS assessment"
-                onPressCta={() => router.push("/shs-assessment/index")}
+                onPressCta={() => router.push("/shs-assessment")}
               />
             )}
           </Card>
