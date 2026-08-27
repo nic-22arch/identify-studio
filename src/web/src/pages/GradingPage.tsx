@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { EmptyState } from "../components/EmptyState";
 import { gradeSubmission, listGradingQueue } from "../api/mentor";
 import { useAsync } from "../hooks/useAsync";
 import { useAuth } from "../hooks/useAuth";
@@ -78,7 +79,7 @@ export function GradingPage() {
       {error && <div className="error-text">{error}</div>}
 
       {data && data.length === 0 && (
-        <div className="empty-state">No submissions waiting to be graded.</div>
+        <EmptyState title="Nothing to grade" body="Submitted quizzes waiting for a grade will show up here." />
       )}
 
       {data &&

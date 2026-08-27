@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
+import { EmptyState } from "../components/EmptyState";
 import {
   approveUser,
   createUser,
@@ -186,7 +187,9 @@ function PendingApprovals({ token }: { token: string }) {
       {isLoading && <div className="empty-state">Loading pending approvals...</div>}
       {error && <div className="error-text">{error}</div>}
       {actionError && <div className="error-text">{actionError}</div>}
-      {data && data.length === 0 && <div className="empty-state">No pending approvals.</div>}
+      {data && data.length === 0 && (
+        <EmptyState title="No pending approvals" body="Mentor and admin signups awaiting approval will show up here." />
+      )}
 
       {data && data.length > 0 && (
         <table>
@@ -280,7 +283,9 @@ export function AdminUsersPage() {
       {error && <div className="error-text">{error}</div>}
       {actionError && <div className="error-text">{actionError}</div>}
 
-      {data && data.length === 0 && <div className="empty-state">No users found.</div>}
+      {data && data.length === 0 && (
+        <EmptyState title="No users found" body="Try a different role filter, or create a user above." />
+      )}
 
       {data && data.length > 0 && (
         <table>

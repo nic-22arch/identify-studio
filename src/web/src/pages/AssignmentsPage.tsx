@@ -1,11 +1,13 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
+import { EmptyState } from "../components/EmptyState";
 import { listMyAssignments } from "../api/assignments";
 import { useAsync } from "../hooks/useAsync";
 import { useAuth } from "../hooks/useAuth";
 
 export function AssignmentsPage() {
   const { token } = useAuth();
+  const navigate = useNavigate();
   const { data, error, isLoading } = useAsync(() => listMyAssignments(token as string), [token]);
 
   return (
@@ -21,7 +23,12 @@ export function AssignmentsPage() {
       {error && <div className="error-text">{error}</div>}
 
       {data && data.length === 0 && (
-        <div className="empty-state">You haven&apos;t created any assignments yet.</div>
+        <EmptyState
+          title="No assignments yet"
+          body="Assignments you create for your students will show up here."
+          ctaLabel="New assignment"
+          onCtaClick={() => navigate("/assignments/new")}
+        />
       )}
 
       {data && data.length > 0 && (

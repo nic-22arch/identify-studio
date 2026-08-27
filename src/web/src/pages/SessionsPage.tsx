@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { EmptyState } from "../components/EmptyState";
 import { addSessionNote, completeSession, listMySessions } from "../api/mentor";
 import { useAsync } from "../hooks/useAsync";
 import { useAuth } from "../hooks/useAuth";
@@ -75,7 +76,7 @@ export function SessionsPage() {
       {actionError && <div className="error-text">{actionError}</div>}
 
       {data && data.length === 0 && (
-        <div className="empty-state">You have no sessions scheduled.</div>
+        <EmptyState title="No sessions scheduled" body="Sessions you schedule with students will appear here." />
       )}
 
       {data &&
