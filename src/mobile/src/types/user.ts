@@ -16,6 +16,8 @@ export interface AuthUser {
   notification_preferences?: NotificationPreferences;
   app_lock_enabled?: boolean;
   avatar_url?: string;
+  /** Gates the SHS Course Pathway assessment CTA on the home screen (#75). */
+  proceeding_to_shs?: boolean;
   [key: string]: unknown;
 }
 

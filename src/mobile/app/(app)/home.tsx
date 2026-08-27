@@ -24,6 +24,7 @@ import {
   type ProgramItem,
   type ProgramItemType,
 } from "../../src/api/program";
+import { getMyLatestResult as getMySHSLatestResult } from "../../src/api/shsAssessment";
 import { AppModal } from "../../src/components/AppModal";
 import { Avatar } from "../../src/components/Avatar";
 import { Card } from "../../src/components/Card";
@@ -40,6 +41,7 @@ import { useAuth } from "../../src/hooks/useAuth";
 import { useCountUp } from "../../src/hooks/useCountUp";
 import { colors, radii, shadows, spacing, typography } from "../../src/theme/tokens";
 import { PATHWAY_META, type AssessmentResult } from "../../src/types/pathway";
+import { SHS_TRACK_META, type SHSAssessmentResult } from "../../src/types/shsAssessment";
 
 const HEADER_CONTENT_HEIGHT = 64;
 const HEADER_BLUR_RANGE = 32;
@@ -58,10 +60,11 @@ function timeOfDayGreeting(): string {
 }
 
 export default function Home() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
   const [result, setResult] = useState<AssessmentResult | null>(null);
+  const [shsResult, setShsResult] = useState<SHSAssessmentResult | null>(null);
   const [program, setProgram] = useState<ProgramItem[]>([]);
   const [showComingSoon, setShowComingSoon] = useState(false);
   const scrollY = useSharedValue(0);
@@ -75,18 +78,24 @@ export default function Home() {
   }));
 
   useEffect(() => {
+    if (!token) return;
     let cancelled = false;
     (async () => {
-      const [resultData, programData] = await Promise.all([getMyLatestResult(), getMyProgram()]);
+      const [resultData, programData, shsResultData] = await Promise.all([
+        getMyLatestResult(token),
+        getMyProgram(),
+        user?.proceeding_to_shs ? getMySHSLatestResult(token) : Promise.resolve(null),
+      ]);
       if (cancelled) return;
       setResult(resultData);
       setProgram(programData);
+      setShsResult(shsResultData);
       setLoading(false);
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [token, user?.proceeding_to_shs]);
 
   const firstName = (user?.full_name ?? "").trim().split(" ")[0] || "there";
   const initial = firstName.charAt(0).toUpperCase() || "S";
@@ -239,6 +248,35 @@ export default function Home() {
             ) : null}
           </>
         )}
+
+        {!loading && user?.proceeding_to_shs ? (
+          <Card style={styles.shsCard}>
+            {shsResult ? (
+              <View style={styles.shsDoneRow}>
+                <View
+                  style={[
+                    styles.shsColorDot,
+                    { backgroundColor: SHS_TRACK_META[shsResult.primary_track].color },
+                  ]}
+                />
+                <View style={styles.shsDoneText}>
+                  <Text style={styles.shsDoneLabel}>Your SHS Course Pathway</Text>
+                  <Text style={styles.shsDoneTrack}>
+                    {SHS_TRACK_META[shsResult.primary_track].label}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <EmptyState
+                illustration={<EmptyAssessment size={72} />}
+                title="SHS Course Pathway"
+                body="Take a short assessment to get a recommended SHS elective programme."
+                ctaLabel="Take the SHS assessment"
+                onPressCta={() => router.push("/shs-assessment/index")}
+              />
+            )}
+          </Card>
+        ) : null}
       </Animated.ScrollView>
 
       <AppModal
@@ -476,5 +514,34 @@ const styles = StyleSheet.create({
   skeletonTile: {
     flexBasis: "47%",
     flexGrow: 1,
+  },
+  shsCard: {
+    marginTop: spacing.md,
+  },
+  shsDoneRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  shsColorDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+  },
+  shsDoneText: {
+    flex: 1,
+  },
+  shsDoneLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.textSecondary,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  shsDoneTrack: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: colors.textPrimary,
   },
 });

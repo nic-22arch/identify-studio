@@ -18,6 +18,7 @@ from supabase import Client
 # already written by the time either is attempted.
 _EVENT_TITLES: dict[str, str] = {
     "assessment_scored": "Your assessment was scored",
+    "shs_assessment_scored": "Your SHS Course Pathway result is ready",
     "enrollment_created": "You've been enrolled",
     "quiz_graded": "Your quiz was graded",
     "session_rescheduled": "Session rescheduled",
@@ -29,6 +30,7 @@ _EVENT_TITLES: dict[str, str] = {
 # that gates it. Event types with no entry here are always sent.
 _EVENT_PREFERENCE_MAP: dict[str, str] = {
     "assessment_scored": "assessment_results",
+    "shs_assessment_scored": "assessment_results",
     "quiz_graded": "assessment_results",
     "enrollment_created": "program_updates",
     "session_rescheduled": "session_reminders",

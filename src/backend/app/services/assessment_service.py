@@ -282,6 +282,23 @@ def _enroll_lessons(
         client.table("enrollment_lessons").insert(lesson_rows).execute()
 
 
+def get_latest_result(client: Client, student_id: str) -> AssessmentResult | None:
+    """Used by the mobile home/progress screens, which previously had no real endpoint
+    to call and shipped a hardcoded mock instead (#74 follow-up)."""
+    attempt_response = (
+        client.table("assessment_attempts")
+        .select("*")
+        .eq("student_id", student_id)
+        .eq("status", "completed")
+        .order("completed_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    if not attempt_response.data:
+        return None
+    return get_result(client, attempt_response.data[0]["id"])
+
+
 def get_result(client: Client, attempt_id: str) -> AssessmentResult:
     response = client.table("assessment_results").select("*").eq("attempt_id", attempt_id).execute()
     if not response.data:

@@ -57,6 +57,17 @@ export const pathwayColors = {
   creative_art: "#ec4899",
 } as const;
 
+// SHS Course Pathway assessment (#75) — a separate diagnostic with its own six
+// tracks, so its own color set rather than overloading pathwayColors above.
+export const shsTrackColors = {
+  investigator: "#3d7fff",
+  thinker: "#d9a441",
+  entrepreneur: "#f97316",
+  builder: "#64748b",
+  practical_creator: "#14b8a6",
+  artist: "#ec4899",
+} as const;
+
 // One color per status, reused for quiz-grading state (student grade history,
 // mentor grading queue) and session status — same "one color per category"
 // pattern as pathwayColors above.

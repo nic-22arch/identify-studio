@@ -25,6 +25,7 @@ from app.main import app
 # come back with the same shape a real Postgres row would have.
 TABLE_DEFAULTS: dict[str, dict] = {
     "assessment_attempts": {"status": "in_progress", "completed_at": None},
+    "shs_assessment_attempts": {"status": "in_progress", "completed_at": None},
     "enrollment_modules": {"status": "not_started"},
     "enrollment_lessons": {"status": "not_started"},
     "mentor_sessions": {
@@ -38,6 +39,7 @@ TABLE_DEFAULTS: dict[str, dict] = {
     "skills": {"pathway": None, "skill_type": None, "order_index": 0},
     "notifications": {"read_at": None},
     "assessment_results": {"secondary_strengths": []},
+    "shs_assessment_results": {"secondary_strengths": []},
     "quizzes": {"instructions": None, "max_attempts": None},
     "quiz_submissions": {
         "attempt_number": 1,
@@ -52,8 +54,11 @@ TABLE_DEFAULTS: dict[str, dict] = {
 # Columns defaulting to now() in the schema.
 TIMESTAMP_DEFAULTS: dict[str, list[str]] = {
     "questions": ["created_at"],
+    "shs_questions": ["created_at"],
     "assessment_attempts": ["started_at"],
+    "shs_assessment_attempts": ["started_at"],
     "assessment_results": ["computed_at"],
+    "shs_assessment_results": ["computed_at"],
     "enrollments": ["enrolled_at"],
     "parent_links": ["created_at"],
     "mentor_links": ["created_at"],
@@ -64,7 +69,12 @@ TIMESTAMP_DEFAULTS: dict[str, list[str]] = {
 }
 
 # Tables whose primary key is not a generated ``id`` column.
-TABLES_WITHOUT_ID = {"assessment_answers", "assessment_results"}
+TABLES_WITHOUT_ID = {
+    "assessment_answers",
+    "assessment_results",
+    "shs_assessment_answers",
+    "shs_assessment_results",
+}
 
 
 def _sort_key(row: dict, column: str):
@@ -446,6 +456,44 @@ class Seeder:
     ) -> dict:
         return self.db.insert(
             "assessment_answers",
+            {
+                "attempt_id": attempt_id,
+                "question_id": question_id,
+                "response_value": response_value,
+                "selected_option_id": selected_option_id,
+            },
+        )[0]
+
+    def shs_question(self, text: str = "Question", **track_weights: float) -> dict:
+        return self.db.insert(
+            "shs_questions",
+            {"text": text, "question_type": "likert", "track_weights": track_weights},
+        )[0]
+
+    def shs_mc_question(self, text: str = "Question", **option_track: str) -> dict:
+        options = [
+            {"id": option_id, "label": option_id, "track_weights": {track: 1.0}}
+            for option_id, track in option_track.items()
+        ]
+        return self.db.insert(
+            "shs_questions",
+            {"text": text, "question_type": "multiple_choice", "track_weights": {}, "options": options},
+        )[0]
+
+    def shs_attempt(self, student_id: str, status: str = "in_progress", **extra) -> dict:
+        return self.db.insert(
+            "shs_assessment_attempts", {"student_id": student_id, "status": status, **extra}
+        )[0]
+
+    def shs_answer(
+        self,
+        attempt_id: str,
+        question_id: str,
+        response_value: float | None = None,
+        selected_option_id: str | None = None,
+    ) -> dict:
+        return self.db.insert(
+            "shs_assessment_answers",
             {
                 "attempt_id": attempt_id,
                 "question_id": question_id,

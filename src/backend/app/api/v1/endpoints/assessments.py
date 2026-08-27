@@ -34,6 +34,14 @@ def get_current_attempt(
     return assessment_service.get_current_attempt(client, student_id)
 
 
+@router.get("/latest-result", response_model=AssessmentResult | None)
+def get_latest_result(
+    student_id: str = Depends(get_current_user_id),
+    client: Client = Depends(get_supabase_client),
+) -> AssessmentResult | None:
+    return assessment_service.get_latest_result(client, student_id)
+
+
 @router.post("/{attempt_id}/answers", status_code=status.HTTP_204_NO_CONTENT)
 def submit_answers(
     attempt_id: str,
