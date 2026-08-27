@@ -80,7 +80,7 @@ export default function EditQuiz() {
       );
       setSaved(true);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+      setError(err instanceof ApiError ? err.message : "Couldn't save the quiz. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -130,7 +130,7 @@ export default function EditQuiz() {
             ))}
             <View style={styles.addQuestionRow}>
               <TextField placeholder="New question prompt" value={newPrompt} onChangeText={setNewPrompt} />
-              <Badge label="Add" showDot={false} onPress={addQuestion} />
+              <Badge label="Add Question" showDot={false} onPress={addQuestion} />
             </View>
           </Card>
 

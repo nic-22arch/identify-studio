@@ -46,12 +46,12 @@ export default function HelpSupport() {
   const [linkError, setLinkError] = useState<string | null>(null);
 
   const openEmailSupport = () => {
-    Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => setLinkError("Email Support"));
+    Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => setLinkError("Couldn't open Email Support"));
   };
 
   const openWhatsAppSupport = () => {
     Linking.openURL(`https://wa.me/${SUPPORT_WHATSAPP_NUMBER}`).catch(() =>
-      setLinkError("WhatsApp Support"),
+      setLinkError("Couldn't open WhatsApp Support"),
     );
   };
 

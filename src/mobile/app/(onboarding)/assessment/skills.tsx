@@ -17,6 +17,7 @@ export default function SkillsDevelopment() {
   const { pathway } = useLocalSearchParams<{ pathway: Pathway }>();
   const [result, setResult] = useState<SkillsDevelopmentResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     if (!pathway) return;
@@ -36,7 +37,7 @@ export default function SkillsDevelopment() {
     return () => {
       cancelled = true;
     };
-  }, [pathway]);
+  }, [pathway, retryKey]);
 
   if (error) {
     return (
@@ -44,6 +45,15 @@ export default function SkillsDevelopment() {
         <SafeAreaView style={styles.fill}>
           <View style={styles.center}>
             <Text style={styles.errorText}>{error}</Text>
+            <PrimaryButton
+              label="Try Again"
+              onPress={() => {
+                setError(null);
+                setRetryKey((key) => key + 1);
+              }}
+              variant="gold"
+              style={styles.retryButton}
+            />
           </View>
         </SafeAreaView>
       </LinearGradient>
@@ -67,7 +77,7 @@ export default function SkillsDevelopment() {
       <SafeAreaView style={styles.fill}>
         <ScrollView contentContainerStyle={styles.content}>
           <Text style={styles.eyebrow}>Based on your {PATHWAY_META[pathway].label} pathway</Text>
-          <Text style={styles.heading}>🌱 Your Skills Development</Text>
+          <Text style={styles.heading}>Your Skills Development</Text>
 
           <SkillSection title="Core skills everyone develops" skills={result.core_skills} />
 
@@ -172,5 +182,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     textAlign: "center",
     paddingHorizontal: spacing.lg,
+  },
+  retryButton: {
+    marginTop: spacing.lg,
+    width: 160,
   },
 });

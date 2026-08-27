@@ -67,7 +67,7 @@ export default function ParentStudentDetail() {
             <EmptyState
               illustration={<EmptyProgress size={96} />}
               title="No progress yet"
-              body="This student hasn't completed their placement assessment yet."
+              body="This student hasn't completed the IDENTIFY Assessment yet."
             />
           </Card>
         </View>

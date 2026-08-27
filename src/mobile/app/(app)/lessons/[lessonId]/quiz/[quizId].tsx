@@ -133,6 +133,13 @@ export default function QuizTaking() {
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
+          {!allAnswered && quiz ? (
+            <Text style={styles.answeredHint}>
+              {quiz.questions.filter((q) => (answers[q.id] ?? "").trim().length > 0).length} of{" "}
+              {quiz.questions.length} answered
+            </Text>
+          ) : null}
+
           <PrimaryButton
             label="Submit Quiz"
             onPress={handleSubmit}
@@ -235,6 +242,11 @@ const styles = StyleSheet.create({
   },
   error: {
     color: colors.coral,
+    fontSize: 13,
+    textAlign: "center",
+  },
+  answeredHint: {
+    color: colors.textMuted,
     fontSize: 13,
     textAlign: "center",
   },

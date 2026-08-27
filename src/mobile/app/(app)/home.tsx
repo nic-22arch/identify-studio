@@ -195,7 +195,7 @@ export default function Home() {
                 <PathwayTile label="Strength" pathway={strengthScore.pathway} percentage={strengthScore.percentage} />
               ) : null}
               {growthScore ? (
-                <PathwayTile label="Weakness" pathway={growthScore.pathway} percentage={growthScore.percentage} />
+                <PathwayTile label="Growth Opportunity" pathway={growthScore.pathway} percentage={growthScore.percentage} />
               ) : null}
             </Animated.View>
 
@@ -246,7 +246,7 @@ export default function Home() {
         onClose={() => setShowComingSoon(false)}
         icon="construct-outline"
         title="Coming soon"
-        body="The assessment flow isn't part of this build yet."
+        body="Session and lesson details aren't available yet."
         primaryLabel="Got it"
         onPrimary={() => setShowComingSoon(false)}
         secondaryLabel="Close"

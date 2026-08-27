@@ -19,6 +19,7 @@ export default function AssessmentReveal() {
   const { token } = useAuth();
   const [result, setResult] = useState<AssessmentResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     if (!attemptId || !token) return;
@@ -38,7 +39,7 @@ export default function AssessmentReveal() {
     return () => {
       cancelled = true;
     };
-  }, [attemptId, token]);
+  }, [attemptId, token, retryKey]);
 
   if (error) {
     return (
@@ -46,6 +47,15 @@ export default function AssessmentReveal() {
         <SafeAreaView style={styles.fill}>
           <View style={styles.center}>
             <Text style={styles.errorText}>{error}</Text>
+            <PrimaryButton
+              label="Try Again"
+              onPress={() => {
+                setError(null);
+                setRetryKey((key) => key + 1);
+              }}
+              variant="gold"
+              style={styles.retryButton}
+            />
           </View>
         </SafeAreaView>
       </LinearGradient>
@@ -171,5 +181,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     textAlign: "center",
     paddingHorizontal: spacing.lg,
+  },
+  retryButton: {
+    marginTop: spacing.lg,
+    width: 160,
   },
 });

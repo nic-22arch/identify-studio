@@ -127,7 +127,12 @@ export default function AdminModules() {
                 <View key={module.id} style={[styles.row, i === modules.length - 1 && styles.rowLast]}>
                   <Pressable
                     style={styles.rowInfo}
-                    onPress={() => router.push(`/(admin)/content/modules/${module.id}/lessons`)}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/(admin)/content/modules/[moduleId]/lessons",
+                        params: { moduleId: module.id, moduleName: module.module_name },
+                      })
+                    }
                   >
                     <Text style={styles.rowTitle} numberOfLines={1}>
                       {module.module_name}

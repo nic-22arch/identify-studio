@@ -52,7 +52,7 @@ export default function AdminLinks() {
       setSelectedCandidateId(null);
       setSelectedStudentId(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+      setError(err instanceof ApiError ? err.message : "Couldn't create the link. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -68,7 +68,12 @@ export default function AdminLinks() {
             <Text style={styles.label}>Link Type</Text>
             <View style={styles.chipRow}>
               {(["parent", "mentor"] as LinkType[]).map((type) => (
-                <Chip key={type} label={type} selected={linkType === type} onPress={() => setLinkType(type)} />
+                <Chip
+                  key={type}
+                  label={type === "parent" ? "Parent" : "Mentor"}
+                  selected={linkType === type}
+                  onPress={() => setLinkType(type)}
+                />
               ))}
             </View>
 

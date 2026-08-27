@@ -17,7 +17,7 @@ import { colors, spacing } from "../../../../../src/theme/tokens";
 import type { Lesson } from "../../../../../src/types/programModule";
 
 export default function AdminModuleLessons() {
-  const { moduleId } = useLocalSearchParams<{ moduleId: string }>();
+  const { moduleId, moduleName } = useLocalSearchParams<{ moduleId: string; moduleName?: string }>();
   const { token } = useAuth();
   const [loading, setLoading] = useState(true);
   const [lessons, setLessons] = useState<Lesson[]>([]);
@@ -68,7 +68,7 @@ export default function AdminModuleLessons() {
         <Pressable onPress={() => router.back()} hitSlop={12} style={styles.back}>
           <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
         </Pressable>
-        <SectionHeader title="Lessons" />
+        <SectionHeader title={moduleName ? `${moduleName} · Lessons` : "Lessons"} />
       </View>
 
       <View style={styles.content}>

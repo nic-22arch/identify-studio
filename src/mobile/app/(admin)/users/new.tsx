@@ -34,7 +34,7 @@ export default function NewUser() {
       await createUser({ email: email.trim(), password, full_name: fullName.trim(), role }, token);
       router.back();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+      setError(err instanceof ApiError ? err.message : "Couldn't create the user. Please try again.");
     } finally {
       setSubmitting(false);
     }

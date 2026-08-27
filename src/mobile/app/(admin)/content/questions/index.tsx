@@ -208,7 +208,7 @@ export default function AdminQuestions() {
             <EmptyState
               illustration={<EmptyProgress size={96} />}
               title="No questions yet"
-              body="Add your first placement assessment question above."
+              body="Add your first IDENTIFY Assessment question above."
             />
           </Card>
         ) : (

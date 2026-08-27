@@ -61,8 +61,8 @@ export function LegalDocument({ title, lastUpdated, intro, sections }: LegalDocu
                   color={colors.textSecondary}
                 />
                 <Text style={styles.draftNoticeText}>
-                  Draft — describes current data practices and app rules in good faith; pending
-                  final sign-off from Passionate Potential.
+                  This is a draft. It describes our current data practices and app rules, but
+                  Passionate Potential hasn’t given it final sign-off yet.
                 </Text>
               </View>
 

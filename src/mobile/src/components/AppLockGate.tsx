@@ -20,6 +20,7 @@ export function AppLockGate({ children }: PropsWithChildren) {
   // no effect is needed just to sync an already-known value into state.
   const [locked, setLocked] = useState(() => appLockEnabled);
   const [authenticating, setAuthenticating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextState) => {
@@ -32,11 +33,16 @@ export function AppLockGate({ children }: PropsWithChildren) {
 
   const unlock = async () => {
     setAuthenticating(true);
+    setError(null);
     try {
       const result = await LocalAuthentication.authenticateAsync({
         promptMessage: "Unlock IDENTIFYHub",
       });
-      if (result.success) setLocked(false);
+      if (result.success) {
+        setLocked(false);
+      } else if (result.error !== "user_cancel" && result.error !== "app_cancel") {
+        setError("Couldn't verify it's you. Try again, or restart the app to use your password.");
+      }
     } finally {
       setAuthenticating(false);
     }
@@ -50,6 +56,7 @@ export function AppLockGate({ children }: PropsWithChildren) {
         </View>
         <Text style={styles.title}>IDENTIFYHub is locked</Text>
         <Text style={styles.subtitle}>Verify it’s you to continue</Text>
+        {error && <Text style={styles.error}>{error}</Text>}
         <PrimaryButton
           label="Unlock"
           onPress={unlock}
@@ -90,6 +97,14 @@ const styles = StyleSheet.create({
     color: "rgba(255,255,255,0.7)",
     fontSize: 14,
     marginBottom: spacing.xl,
+  },
+  error: {
+    color: colors.coral,
+    fontSize: 13,
+    textAlign: "center",
+    marginTop: -spacing.lg,
+    marginBottom: spacing.lg,
+    maxWidth: 260,
   },
   button: {
     width: 200,

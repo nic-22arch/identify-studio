@@ -100,7 +100,7 @@ export default function SignIn() {
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
           <PrimaryButton
-            label="Log In"
+            label="Sign In"
             onPress={handleLogin}
             loading={loading}
             disabled={!email || !password}

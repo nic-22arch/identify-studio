@@ -37,7 +37,7 @@ export default function PrivacyPolicy() {
         },
         {
           heading: "Changes to this policy",
-          body: "We may update this policy as the app evolves, and we'll update the date at the top of this page whenever we do. As noted above, this document hasn't yet received final sign-off from Passionate Potential — treat it as our best-effort, good-faith description of current data practices rather than a finalized legal document.",
+          body: "We may update this policy as the app evolves, and we'll update the date at the top of this page whenever we do. As noted above, this is still a draft — it isn't a finalized legal document yet.",
         },
         {
           heading: "Contact us",

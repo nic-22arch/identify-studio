@@ -49,7 +49,7 @@ export default function MentorStudents() {
             <EmptyState
               illustration={<EmptyProgress size={96} />}
               title="No students yet"
-              body="Once an admin assigns a student to you, they'll show up here."
+              body="Once an admin links a student to you, they'll show up here."
             />
           </Card>
         ) : (

@@ -134,7 +134,7 @@ export default function Lessons() {
         onClose={() => setComingSoon(false)}
         icon="construct-outline"
         title="Coming soon"
-        body="Session details and join links aren't part of this build yet."
+        body="Session details and join links aren't available yet."
         primaryLabel="Got it"
         onPrimary={() => setComingSoon(false)}
         secondaryLabel="Close"

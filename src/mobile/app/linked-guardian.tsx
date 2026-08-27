@@ -144,7 +144,7 @@ export default function LinkedGuardian() {
           onClose={() => setShowSaved(false)}
           icon="checkmark-circle-outline"
           title="Saved"
-          body="We'll update your parent/guardian's email on file."
+          body="We've updated your parent/guardian's email on file."
           primaryLabel="Done"
           onPrimary={() => setShowSaved(false)}
         />

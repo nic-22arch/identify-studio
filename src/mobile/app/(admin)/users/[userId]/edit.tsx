@@ -57,7 +57,7 @@ export default function EditUser() {
       await updateUser(user.id, { full_name: fullName.trim(), role }, token);
       router.back();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+      setError(err instanceof ApiError ? err.message : "Couldn't save changes. Please try again.");
     } finally {
       setSaving(false);
     }
