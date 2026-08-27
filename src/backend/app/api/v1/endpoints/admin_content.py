@@ -34,7 +34,12 @@ from app.models.program_module import (
     ProgramModule,
     ProgramModuleRequest,
 )
-from app.models.quiz import Quiz, QuizExpiryJobResult, QuizRequest, QuizUpdateRequest
+from app.models.quiz import Quiz, QuizRequest, QuizUpdateRequest
+from app.models.shs_assessment import (
+    SHSQuestion,
+    SHSQuestionRequest,
+    SHSQuestionUpdateRequest,
+)
 from app.models.skill import Skill, SkillRequest
 from app.services import (
     assessment_service,
@@ -44,6 +49,7 @@ from app.services import (
     program_module_service,
     question_import_service,
     quiz_service,
+    shs_assessment_service,
     skill_service,
 )
 from supabase import Client
@@ -166,23 +172,27 @@ def update_question(
     )
 
 
-@router.get("/students/{student_id}/dashboard", response_model=DashboardResponse)
-def get_student_dashboard(
-    student_id: str,
+@router.post("/shs-questions", response_model=SHSQuestion, status_code=status.HTTP_201_CREATED)
+def create_shs_question(
+    body: SHSQuestionRequest,
     _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
     client: Client = Depends(get_supabase_client),
-) -> DashboardResponse:
-    return dashboard_service.get_dashboard(client, student_id)
+) -> SHSQuestion:
+    return shs_assessment_service.create_question(
+        client, body.text, body.question_type, body.track_weights, body.options
+    )
 
 
-@router.patch("/assessment-results/{attempt_id}", response_model=AssessmentResult)
-def override_assessment_result(
-    attempt_id: str,
-    body: AssessmentResultOverrideRequest,
+@router.patch("/shs-questions/{question_id}", response_model=SHSQuestion)
+def update_shs_question(
+    question_id: str,
+    body: SHSQuestionUpdateRequest,
     _admin: CurrentUser = Depends(require_role(Role.ADMIN)),
     client: Client = Depends(get_supabase_client),
-) -> AssessmentResult:
-    return assessment_service.override_result(client, attempt_id, body)
+) -> SHSQuestion:
+    return shs_assessment_service.update_question(
+        client, question_id, body.text, body.question_type, body.track_weights, body.options
+    )
 
 
 @router.get("/program-modules", response_model=list[ProgramModule])

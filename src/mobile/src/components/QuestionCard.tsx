@@ -1,13 +1,30 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { colors, radii, spacing } from "../theme/tokens";
-import type { AnswerSubmission, Question } from "../types/assessment";
 import { Card } from "./Card";
 
+/**
+ * Deliberately weaker than `Question`/`SHSQuestion` — this card never touches
+ * pathway/track weights, only text/options, so it's reused as-is by both the
+ * core IDENTIFY assessment and the SHS Course Pathway assessment (#75).
+ */
+interface QuestionLike {
+  id: string;
+  text: string;
+  question_type: "likert" | "multiple_choice";
+  options: { id: string; label: string }[] | null;
+}
+
+interface AnswerLike {
+  question_id: string;
+  response_value?: number | null;
+  selected_option_id?: string | null;
+}
+
 interface QuestionCardProps {
-  question: Question;
-  value: AnswerSubmission | undefined;
-  onChange: (answer: AnswerSubmission) => void;
+  question: QuestionLike;
+  value: AnswerLike | undefined;
+  onChange: (answer: AnswerLike) => void;
 }
 
 export function QuestionCard({ question, value, onChange }: QuestionCardProps) {

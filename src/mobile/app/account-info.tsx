@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getRegistrationExtras, saveRegistrationExtras } from "../src/api/auth";
@@ -19,18 +19,25 @@ export default function AccountInfo() {
   const [phone, setPhone] = useState("");
   const [saving, setSaving] = useState(false);
   const [showSaved, setShowSaved] = useState(false);
+  const [proceedingToShs, setProceedingToShs] = useState(false);
 
   useEffect(() => {
     const [first, ...rest] = (user?.full_name ?? "").trim().split(" ");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- syncing async-loaded user into locally editable form state
     setNameFields({ firstName: first ?? "", lastName: rest.join(" ") });
+    setProceedingToShs(Boolean(user?.proceeding_to_shs));
 
     if (user?.id) {
       getRegistrationExtras(user.id).then((extras) => setPhone(extras?.phone ?? ""));
     }
-  }, [user?.id, user?.full_name]);
+  }, [user?.id, user?.full_name, user?.proceeding_to_shs]);
 
   const isValid = firstName.trim().length > 0 && lastName.trim().length > 0;
+
+  const toggleProceedingToShs = (value: boolean) => {
+    setProceedingToShs(value);
+    updateUser({ proceeding_to_shs: value }).catch(() => undefined);
+  };
 
   const handleSave = async () => {
     if (!user?.id) return;
@@ -92,6 +99,24 @@ export default function AccountInfo() {
             onChangeText={setPhone}
             keyboardType="phone-pad"
           />
+
+          <View style={styles.shsRow}>
+            <View style={styles.shsIcon}>
+              <Ionicons name="school-outline" size={18} color={colors.navy} />
+            </View>
+            <View style={styles.shsText}>
+              <Text style={styles.rowLabel}>Proceeding to SHS?</Text>
+              <Text style={styles.rowDescription}>
+                Shows the SHS Course Pathway assessment on your home screen
+              </Text>
+            </View>
+            <Switch
+              value={proceedingToShs}
+              onValueChange={toggleProceedingToShs}
+              trackColor={{ false: colors.trackFill, true: colors.navy }}
+              thumbColor={colors.surface}
+            />
+          </View>
 
           <PrimaryButton
             label="Save Changes"
@@ -173,6 +198,37 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 4,
     marginBottom: 4,
+  },
+  shsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: colors.backgroundAlt,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginTop: spacing.md,
+  },
+  shsIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.navySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  shsText: {
+    flex: 1,
+  },
+  rowLabel: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: colors.textPrimary,
+  },
+  rowDescription: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 2,
   },
   cta: {
     width: "100%",
