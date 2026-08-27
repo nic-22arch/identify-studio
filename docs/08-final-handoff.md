@@ -25,7 +25,7 @@ Full endpoint-by-endpoint detail is in `docs/03-architecture.md` §5 (API design
 - Live system: <!-- TODO (team): the live Vercel URL(s) for web + backend, and the mobile build/store link if applicable -->
 - Demo video: <!-- TODO (team): link to the final demo recording -->
 - Repository: https://github.com/Dept-of-Comp-Sci-University-of-Ghana/dcit208-client-project-2026-team-engineering-repository-seg26-62-cachecrew
-- Final release tag: <!-- TODO: fill in once tagged, e.g. v1.2-release -->
+- Final release tag: [`v1.2-release`](https://github.com/Dept-of-Comp-Sci-University-of-Ghana/dcit208-client-project-2026-team-engineering-repository-seg26-62-cachecrew/releases/tag/v1.2-release)
 
 ## 4. Final requirements status
 
