@@ -26,6 +26,7 @@ Full endpoint-by-endpoint detail is in `docs/03-architecture.md` §5 (API design
 - Demo video: <!-- TODO (team): link to the final demo recording -->
 - Repository: https://github.com/Dept-of-Comp-Sci-University-of-Ghana/dcit208-client-project-2026-team-engineering-repository-seg26-62-cachecrew
 - Final release tag: [`v1.2-release`](https://github.com/Dept-of-Comp-Sci-University-of-Ghana/dcit208-client-project-2026-team-engineering-repository-seg26-62-cachecrew/releases/tag/v1.2-release)
+- Closure Week deliverable: [D10 Closure Week](10-closure-week/DCIT208_CacheCrew_D10_Closure%20Week.pdf)
 
 ## 4. Final requirements status
 
