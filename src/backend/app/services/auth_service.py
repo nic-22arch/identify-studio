@@ -6,6 +6,7 @@ from supabase import Client, create_client
 
 def register_user(
     client: Client,
+    admin_client: Client,
     email: str,
     password: str,
     full_name: str,
@@ -13,14 +14,15 @@ def register_user(
     parental_consent: bool = False,
     parent_email: str | None = None,
 ) -> dict:
-    # Mentor/admin self-registration is allowed (ADR-017, supersedes ADR-007's
-    # blanket restriction) but stays pending until an existing admin approves
-    # it — see `approved` check in `login_user` and `dependencies.get_current_user`.
+    # Mentor/admin self-registration is allowed (ADR-017), but remains
+    # pending until an existing administrator approves the account.
     approved = role not in (Role.MENTOR, Role.ADMIN)
-    metadata: dict = {"full_name": full_name, "role": role.value, "approved": approved}
+
+    metadata: dict = {"full_name": full_name}
     if role == Role.STUDENT:
         metadata["parental_consent"] = parental_consent
         metadata["parent_email"] = parent_email
+
     try:
         response = client.auth.sign_up(
             {
@@ -30,7 +32,10 @@ def register_user(
             }
         )
     except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
 
     if response.user is None:
         raise HTTPException(
@@ -38,22 +43,44 @@ def register_user(
             detail="Registration failed. The email may already be in use.",
         )
 
-    # Defect #73: a fresh sign-up gets no usable token until the caller has
-    # actually clicked Supabase's confirmation link, regardless of role —
-    # `sign_up` can otherwise hand back a live session for an email nobody
-    # has proven they own. Independent of (and checked in addition to) the
-    # mentor/admin approval gate above.
+    # Assign authorization data through the trusted service-role client.
+    try:
+        admin_client.auth.admin.update_user_by_id(
+            response.user.id,
+            {
+                "app_metadata": {
+                    "role": role.value,
+                    "approved": approved,
+                }
+            },
+        )
+    except Exception as exc:
+        # Never issue a usable token if trusted role assignment fails.
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Your account was created, but its access settings could not be completed. Please contact support.",
+        ) from exc
+
     email_confirmed = response.user.email_confirmed_at is not None
     access_token = response.session.access_token if response.session else ""
+
     return {
         "access_token": access_token if (approved and email_confirmed) else "",
-        "user": {"id": response.user.id, "email": response.user.email, **response.user.user_metadata},
+        "user": {
+            "id": response.user.id,
+            "email": response.user.email,
+            **metadata,
+            "role": role.value,
+            "approved": approved,
+        },
     }
 
 
 def login_user(client: Client, email: str, password: str) -> dict:
     try:
-        response = client.auth.sign_in_with_password({"email": email, "password": password})
+        response = client.auth.sign_in_with_password(
+            {"email": email, "password": password}
+        )
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -61,18 +88,18 @@ def login_user(client: Client, email: str, password: str) -> dict:
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
 
-    # Defect #73 — checked before the approval gate below: proving email
-    # ownership is a more fundamental gate than role approval, and applies
-    # to every role (register_user withholds a token for this same reason).
     if response.user.email_confirmed_at is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Please verify your email before logging in. Check your inbox for the confirmation link.",
         )
 
-    metadata = response.user.user_metadata
-    role = metadata.get("role")
-    if role in (Role.MENTOR.value, Role.ADMIN.value) and not metadata.get("approved", True):
+    metadata = response.user.user_metadata or {}
+    trusted_metadata = response.user.app_metadata or {}
+    role = trusted_metadata.get("role")
+    approved = trusted_metadata.get("approved", True)
+
+    if role in (Role.MENTOR.value, Role.ADMIN.value) and not approved:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Your account is pending administrator approval.",
@@ -80,9 +107,14 @@ def login_user(client: Client, email: str, password: str) -> dict:
 
     return {
         "access_token": response.session.access_token,
-        "user": {"id": response.user.id, "email": response.user.email, **metadata},
+        "user": {
+            "id": response.user.id,
+            "email": response.user.email,
+            **metadata,
+            "role": role,
+            "approved": approved,
+        },
     }
-
 
 def logout_user(admin_client: Client, access_token: str) -> None:
     try:

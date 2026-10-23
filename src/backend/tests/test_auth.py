@@ -208,7 +208,7 @@ def test_login_with_approved_mentor_returns_200(client, fake_supabase_client):
     }
     client.post("/api/v1/auth/register", json=payload)
     user_id = _confirm_email(fake_supabase_client, payload["email"])
-    fake_supabase_client.auth.users_by_id[user_id]["user_metadata"]["approved"] = True
+    fake_supabase_client.auth.users_by_id[user_id]["app_metadata"]["approved"] = True
 
     response = client.post(
         "/api/v1/auth/login",

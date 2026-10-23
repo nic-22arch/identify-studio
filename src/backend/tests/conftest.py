@@ -26,6 +26,15 @@ from app.main import app
 TABLE_DEFAULTS: dict[str, dict] = {
     "assessment_attempts": {"status": "in_progress", "completed_at": None},
     "shs_assessment_attempts": {"status": "in_progress", "completed_at": None},
+    "assessment_payments": {
+        "status": "pending",
+        "payment_method": "mtn_momo",
+        "reviewed_at": None,
+        "reviewed_by": None,
+        "admin_note": None,
+        "used_at": None,
+        "used_attempt_id": None,
+    },
     "enrollment_modules": {"status": "not_started"},
     "enrollment_lessons": {"status": "not_started"},
     "mentor_sessions": {
@@ -69,6 +78,7 @@ TIMESTAMP_DEFAULTS: dict[str, list[str]] = {
     "shs_questions": ["created_at"],
     "assessment_attempts": ["started_at"],
     "shs_assessment_attempts": ["started_at"],
+    "assessment_payments": ["submitted_at"],
     "assessment_results": ["computed_at"],
     "shs_assessment_results": ["computed_at"],
     "enrollments": ["enrolled_at"],
@@ -269,6 +279,7 @@ class FakeAdmin:
             email=email,
             password=attributes.get("password", "generated-password"),
             metadata=dict(attributes.get("user_metadata", {})),
+            app_metadata=dict(attributes.get("app_metadata", {})),
         )
         return SimpleNamespace(user=_as_user(record))
 
@@ -284,6 +295,8 @@ class FakeAdmin:
             raise Exception("User not found")
         if "user_metadata" in attributes:
             record["user_metadata"] = dict(attributes["user_metadata"])
+        if "app_metadata" in attributes:
+            record["app_metadata"] = dict(attributes["app_metadata"])
         if "password" in attributes:
             record["password"] = attributes["password"]
         if "ban_duration" in attributes:
@@ -310,6 +323,7 @@ def _as_user(record: dict) -> SimpleNamespace:
         id=record["id"],
         email=record["email"],
         user_metadata=record["user_metadata"],
+        app_metadata=record.get("app_metadata", {}),
         email_confirmed_at=record.get("email_confirmed_at"),
     )
 
@@ -324,11 +338,16 @@ class FakeAuth:
         self.admin = FakeAdmin(self)
 
     def add_user(
-        self, email: str, password: str, metadata: dict, email_confirmed: bool = True
+        self,
+        email: str,
+        password: str,
+        metadata: dict,
+        email_confirmed: bool = True,
+        app_metadata: dict | None = None,
     ) -> dict:
         """Create a user directly, bypassing `RegisterRequest`/`sign_up`. Defaults to
         already-confirmed so the existing role fixtures (student/mentor/admin/etc.)
-        don't need touching — only `sign_up` (the real self-registration path)
+        don't need touching â€” only `sign_up` (the real self-registration path)
         defaults to unconfirmed, matching a real fresh signup."""
         token = f"token-{email}"
         record = {
@@ -336,6 +355,7 @@ class FakeAuth:
             "email": email,
             "password": password,
             "user_metadata": metadata,
+            "app_metadata": dict(app_metadata or {}),
             "token": token,
             "email_confirmed_at": "2026-01-01T00:00:00+00:00" if email_confirmed else None,
         }
@@ -345,7 +365,7 @@ class FakeAuth:
         return record
 
     def confirm_email(self, user_id: str) -> None:
-        """Test helper — simulates the user clicking Supabase's confirmation link."""
+        """Test helper â€” simulates the user clicking Supabase's confirmation link."""
         self.users_by_id[user_id]["email_confirmed_at"] = "2026-01-01T00:00:00+00:00"
 
     def sign_up(self, credentials: dict) -> SimpleNamespace:
@@ -422,6 +442,105 @@ class FakeStorage:
         return FakeBucketProxy(self, bucket_id)
 
 
+class FakeRPCQuery:
+    """Simulate the paid-assessment database function in local tests."""
+
+    def __init__(self, db: FakeDatabase, name: str, params: dict) -> None:
+        self._db = db
+        self._name = name
+        self._params = params
+
+    def execute(self) -> SimpleNamespace:
+        if self._name != "start_paid_assessment":
+            raise NotImplementedError(f"Unsupported fake RPC: {self._name}")
+
+        student_id = self._params["p_student_id"]
+        assessment_type = self._params["p_assessment_type"]
+
+        if assessment_type not in ("core", "shs"):
+            raise Exception("Invalid assessment type")
+
+        if assessment_type == "shs" and not any(
+            row.get("student_id") == student_id
+            and row.get("status") == "completed"
+            for row in self._db.rows("assessment_attempts")
+        ):
+            raise Exception(
+                "Complete the core IDENTIFY assessment before starting SHS"
+            )
+
+        # Resume an existing attempt before requiring another payment.
+        table = (
+            "assessment_attempts"
+            if assessment_type == "core"
+            else "shs_assessment_attempts"
+        )
+        existing_attempts = [
+            row for row in self._db.rows(table)
+            if row.get("student_id") == student_id
+            and row.get("status") == "in_progress"
+        ]
+
+        if existing_attempts:
+            attempt = existing_attempts[0]
+            linked_payment = next(
+                (
+                    row for row in self._db.rows("assessment_payments")
+                    if row.get("used_attempt_id") == attempt["id"]
+                ),
+                None,
+            )
+
+            if linked_payment is None:
+                raise Exception(
+                    "Existing in-progress attempt has no linked payment"
+                )
+
+            return SimpleNamespace(data={
+                "attempt_id": attempt["id"],
+                "payment_id": linked_payment["id"],
+                "assessment_type": assessment_type,
+            })
+
+        eligible = [
+            row for row in self._db.rows("assessment_payments")
+            if row.get("student_id") == student_id
+            and row.get("assessment_type") == assessment_type
+            and row.get("status") == "approved"
+            and row.get("used_at") is None
+        ]
+        eligible.sort(
+            key=lambda row: (
+                row.get("reviewed_at") or "",
+                row.get("submitted_at") or "",
+            ),
+            reverse=True,
+        )
+
+        if not eligible:
+            raise Exception("No approved unused payment is available")
+
+        payment = eligible[0]
+        table = (
+            "assessment_attempts"
+            if assessment_type == "core"
+            else "shs_assessment_attempts"
+        )
+        attempt = self._db.insert(
+            table,
+            {"student_id": student_id, "status": "in_progress"},
+        )[0]
+
+        payment["used_at"] = self._db._now()
+        payment["used_attempt_id"] = attempt["id"]
+
+        return SimpleNamespace(data={
+            "attempt_id": attempt["id"],
+            "payment_id": payment["id"],
+            "assessment_type": assessment_type,
+        })
+
+
 class FakeSupabaseClient:
     def __init__(self, db: FakeDatabase) -> None:
         self.auth = FakeAuth()
@@ -431,12 +550,39 @@ class FakeSupabaseClient:
     def table(self, name: str) -> FakeQuery:
         return FakeQuery(self.db, name)
 
+    def rpc(self, name: str, params: dict) -> FakeRPCQuery:
+        return FakeRPCQuery(self.db, name, params)
+
 
 class Seeder:
     """Row factories so tests can arrange state without hand-writing dicts."""
 
     def __init__(self, db: FakeDatabase) -> None:
         self.db = db
+
+    def approved_payment(
+        self,
+        student_id: str,
+        assessment_type: str = "core",
+        amount_g: str = "25.00",
+    ) -> dict:
+        """Create a verified, unused payment for assessment-flow tests."""
+        return self.db.insert(
+            "assessment_payments",
+            {
+                "student_id": student_id,
+                "assessment_type": assessment_type,
+                "amount_g": amount_g,
+                "payment_method": "mtn_momo",
+                "transaction_reference": (
+                    f"TEST-{assessment_type}-{student_id}-"
+                    f"{len(self.db.rows('assessment_payments')) + 1}"
+                ),
+                "status": "approved",
+                "reviewed_at": self.db._now(),
+                "reviewed_by": "test-admin",
+            },
+        )[0]
 
     def question(self, text: str = "Question", **pathway_weights: float) -> dict:
         return self.db.insert(
@@ -747,7 +893,7 @@ def client(fake_supabase_client: FakeSupabaseClient, monkeypatch):
     app.dependency_overrides[get_supabase_client] = lambda: fake_supabase_client
     app.dependency_overrides[get_supabase_admin_client] = lambda: fake_supabase_client
     # notification_service builds an admin client directly (not via FastAPI's
-    # Depends, since notify() isn't request-scoped) — patch the same accessor
+    # Depends, since notify() isn't request-scoped) â€” patch the same accessor
     # at the module level so it also resolves to the fake client in tests.
     monkeypatch.setattr(
         "app.dependencies.get_supabase_admin_client", lambda: fake_supabase_client
@@ -774,7 +920,14 @@ def make_user(fake_supabase_client: FakeSupabaseClient):
         if role is not None:
             metadata["role"] = role
         record = fake_supabase_client.auth.add_user(
-            email=email, password="longenough", metadata=metadata, email_confirmed=email_confirmed
+            email=email,
+            password="longenough",
+            metadata=metadata,
+            email_confirmed=email_confirmed,
+            app_metadata={
+                **({"role": role} if role is not None else {}),
+                "approved": approved,
+            },
         )
         return SimpleNamespace(
             id=record["id"],

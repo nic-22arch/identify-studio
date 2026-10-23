@@ -1,6 +1,10 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+﻿import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../hooks/useAuth";
+
+const STUDENT_NAV_ITEMS = [
+  { to: "/payments", label: "Assessment payments", end: true },
+];
 
 const MENTOR_NAV_ITEMS = [
   { to: "/", label: "Dashboard", end: true },
@@ -27,7 +31,12 @@ const ADMIN_NAV_ITEMS = [
 export function Layout() {
   const { user, role, logout } = useAuth();
   const navigate = useNavigate();
-  const navItems = role === "admin" ? ADMIN_NAV_ITEMS : MENTOR_NAV_ITEMS;
+  const navItems =
+    role === "admin"
+      ? ADMIN_NAV_ITEMS
+      : role === "student"
+        ? STUDENT_NAV_ITEMS
+        : MENTOR_NAV_ITEMS;
 
   const handleLogout = async () => {
     await logout();
@@ -51,7 +60,9 @@ export function Layout() {
           ))}
         </nav>
         <div className="sidebar-footer">
-          <div className="sidebar-user">{user?.user_metadata?.full_name ?? user?.email}</div>
+          <div className="sidebar-user">
+            {user?.user_metadata?.full_name ?? user?.email}
+          </div>
           <button className="btn btn-secondary" onClick={handleLogout} type="button">
             Log out
           </button>

@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+﻿import { Navigate, Route, Routes } from "react-router-dom";
 
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AuthProvider, useAuth } from "./hooks/useAuth";
@@ -19,16 +19,17 @@ import { GradingPage } from "./pages/GradingPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NewAssignmentPage } from "./pages/NewAssignmentPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
+import { PaymentsPage } from "./pages/PaymentsPage";
 import { RoleSelectPage } from "./pages/RoleSelectPage";
 import { SessionsPage } from "./pages/SessionsPage";
 import { SignUpPage } from "./pages/SignUpPage";
 import { StudentDetailPage } from "./pages/StudentDetailPage";
 import { StudentsPage } from "./pages/StudentsPage";
 
-/** Root ("/") lands each role on its own home rather than a shared page. */
 function RoleHome() {
   const { role } = useAuth();
   if (role === "admin") return <Navigate to="/admin" replace />;
+  if (role === "student") return <Navigate to="/payments" replace />;
   return <DashboardPage />;
 }
 
@@ -41,6 +42,7 @@ export function App() {
         <Route path="/signup/:role" element={<SignUpPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<RoleHome />} />
+          <Route path="/payments" element={<PaymentsPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
 
           {/* Mentor */}

@@ -1,6 +1,11 @@
 def _complete_investigator_assessment(client, seed, student) -> str:
     investigator_question = seed.shs_question("I enjoy investigating things", investigator=1.0)
     artist_question = seed.shs_question("I enjoy drawing", artist=1.0)
+    seed.db.insert(
+        "assessment_attempts",
+        {"student_id": student.id, "status": "completed"},
+    )
+    seed.approved_payment(student.id, "shs")
 
     attempt_id = client.post("/api/v1/shs-assessment", headers=student.headers).json()["id"]
     client.post(
@@ -30,7 +35,12 @@ def test_start_shs_assessment_requires_authentication(client):
     assert client.post("/api/v1/shs-assessment").status_code == 401
 
 
-def test_start_shs_assessment_creates_in_progress_attempt(client, db, student):
+def test_start_shs_assessment_creates_in_progress_attempt(client, db, seed, student):
+    seed.db.insert(
+        "assessment_attempts",
+        {"student_id": student.id, "status": "completed"},
+    )
+    seed.approved_payment(student.id, "shs")
     response = client.post("/api/v1/shs-assessment", headers=student.headers)
 
     assert response.status_code == 201

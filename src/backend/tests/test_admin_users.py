@@ -34,8 +34,10 @@ def test_admin_creates_a_mentor_account(client, fake_supabase_client, admin):
     assert body["role"] == "mentor"
     assert body["approved"] is True
     assert "new.mentor@example.com" in fake_supabase_client.auth.users_by_email
-    metadata = fake_supabase_client.auth.users_by_email["new.mentor@example.com"]["user_metadata"]
-    assert metadata["approved"] is True
+    record = fake_supabase_client.auth.users_by_email["new.mentor@example.com"]
+    assert record["user_metadata"]["full_name"] == "New Mentor"
+    assert record["app_metadata"]["role"] == "mentor"
+    assert record["app_metadata"]["approved"] is True
 
 
 def test_admin_lists_only_pending_users(client, admin, mentor, pending_mentor):
@@ -88,8 +90,9 @@ def test_admin_updates_a_users_name_and_role(client, fake_supabase_client, admin
     body = response.json()
     assert body["full_name"] == "Renamed Student"
     assert body["role"] == "mentor"
-    metadata = fake_supabase_client.auth.users_by_id[student.id]["user_metadata"]
-    assert metadata["role"] == "mentor"
+    record = fake_supabase_client.auth.users_by_id[student.id]
+    assert record["user_metadata"]["full_name"] == "Renamed Student"
+    assert record["app_metadata"]["role"] == "mentor"
 
 
 def test_admin_partial_update_leaves_other_fields_intact(client, admin, student):
@@ -123,8 +126,8 @@ def test_admin_approves_a_pending_mentor(client, fake_supabase_client, admin, pe
     assert response.status_code == 200
     body = response.json()
     assert body["approved"] is True
-    metadata = fake_supabase_client.auth.users_by_id[pending_mentor.id]["user_metadata"]
-    assert metadata["approved"] is True
+    record = fake_supabase_client.auth.users_by_id[pending_mentor.id]
+    assert record["app_metadata"]["approved"] is True
 
 
 def test_admin_approving_unknown_user_returns_404(client, admin):

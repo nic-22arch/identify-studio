@@ -13,6 +13,7 @@ def _complete_smet_assessment(client, seed, student) -> str:
     """Run a student through the full flow and return the attempt id."""
     smet_question = seed.question("I enjoy building things", smet=1.0)
     art_question = seed.question("I enjoy drawing", creative_art=1.0)
+    seed.approved_payment(student.id, "core")
 
     attempt_id = client.post("/api/v1/assessments", headers=student.headers).json()["id"]
     client.post(
@@ -50,7 +51,8 @@ def test_start_assessment_requires_authentication(client):
     assert client.post("/api/v1/assessments").status_code == 401
 
 
-def test_start_assessment_creates_in_progress_attempt(client, db, student):
+def test_start_assessment_creates_in_progress_attempt(client, db, seed, student):
+    seed.approved_payment(student.id, "core")
     response = client.post("/api/v1/assessments", headers=student.headers)
 
     assert response.status_code == 201
