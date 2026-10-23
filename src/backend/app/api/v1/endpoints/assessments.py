@@ -1,6 +1,10 @@
 from fastapi import APIRouter, Depends, status
 
-from app.dependencies import get_current_user_id, get_supabase_admin_client, get_supabase_client
+from app.dependencies import (
+    get_current_user_id,
+    get_supabase_admin_client,
+    get_supabase_client,
+)
 from app.models.assessment import (
     AssessmentResult,
     CurrentAttempt,

@@ -1,4 +1,5 @@
 from decimal import Decimal
+from types import SimpleNamespace
 
 
 def configure_core_price(client, admin, price="25.00"):
@@ -86,7 +87,6 @@ def test_mentor_cannot_submit_student_payment(client, admin, mentor):
     response = submit_core_payment(client, mentor)
 
     assert response.status_code == 403
-from types import SimpleNamespace
 
 
 def configure_momo_test_client(monkeypatch, provider_status=None):

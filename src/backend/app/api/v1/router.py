@@ -13,11 +13,11 @@ from app.api.v1.endpoints import (
     mentor,
     notifications,
     parent,
+    payments,
     quizzes,
     shs_assessment,
     skills,
     users,
-    payments,
 )
 
 router = APIRouter(prefix="/api/v1")

@@ -1,10 +1,8 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
-from typing_extensions import Annotated
-
 
 AssessmentType = Literal["core", "shs"]
 PaymentStatus = Literal["pending", "approved", "rejected"]

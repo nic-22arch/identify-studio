@@ -1,7 +1,6 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from supabase import Client
+from fastapi import APIRouter, Depends, status
 
 from app.dependencies import (
     CurrentUser,
@@ -19,6 +18,7 @@ from app.models.payment import (
     SubmitPaymentRequest,
 )
 from app.services import payment_service
+from supabase import Client
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
