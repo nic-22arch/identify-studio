@@ -111,18 +111,52 @@ def get_current_attempt(client: Client, student_id: str) -> SHSCurrentAttempt:
     )
 
 
-def start_attempt(client: Client, student_id: str) -> dict:
-    response = (
-        client.table("shs_assessment_attempts")
-        .insert({"student_id": student_id, "status": "in_progress"})
-        .execute()
-    )
-    if not response.data:
+def start_attempt(admin_client: Client, student_id: str) -> dict:
+
+    try:
+        response = admin_client.rpc(
+            "start_paid_assessment",
+            {
+                "p_student_id": student_id,
+                "p_assessment_type": "shs",
+            },
+        ).execute()
+    except Exception as exc:
+        message = str(exc).lower()
+
+        if "no approved unused payment" in message:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail="An approved payment is required before starting this assessment.",
+            ) from exc
+
+        if "complete the core identify assessment" in message:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Complete the core IDENTIFY assessment before starting SHS.",
+            ) from exc
+
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Could not start SHS assessment attempt.",
+            detail="Could not start the paid SHS assessment.",
+        ) from exc
+
+    result = response.data
+    if isinstance(result, list) and result:
+        result = result[0]
+
+    if not isinstance(result, dict) or not result.get("attempt_id"):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The SHS assessment start operation returned an unexpected response.",
         )
-    return response.data[0]
+
+    return {
+        "id": result["attempt_id"],
+        "student_id": student_id,
+        "status": "in_progress",
+        "payment_id": result.get("payment_id"),
+    }
 
 
 def submit_answers(client: Client, attempt_id: str, answers: list[SHSAnswerSubmission]) -> None:

@@ -1,4 +1,4 @@
-import {
+﻿import {
   createContext,
   useCallback,
   useContext,
@@ -13,22 +13,30 @@ import type { AuthUser } from "../types/auth";
 
 const TOKEN_KEY = "identify-studio-engine:web:token";
 const USER_KEY = "identify-studio-engine:web:user";
-
-const ALLOWED_ROLES = new Set(["mentor", "admin"]);
+const ALLOWED_ROLES = new Set(["student", "mentor", "admin"]);
 
 interface AuthContextValue {
   token: string | null;
   user: AuthUser | null;
   role: string | null;
-  login: (email: string, password: string, expectedRole?: "mentor" | "admin") => Promise<void>;
+  login: (
+    email: string,
+    password: string,
+    expectedRole?: "student" | "mentor" | "admin",
+  ) => Promise<void>;
   logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function readStoredUser(): AuthUser | null {
-  const raw = localStorage.getItem(USER_KEY);
-  return raw ? (JSON.parse(raw) as AuthUser) : null;
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    return raw ? (JSON.parse(raw) as AuthUser) : null;
+  } catch {
+    localStorage.removeItem(USER_KEY);
+    return null;
+  }
 }
 
 export function AuthProvider({ children }: PropsWithChildren) {
@@ -36,15 +44,25 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<AuthUser | null>(() => readStoredUser());
 
   const login = useCallback(
-    async (email: string, password: string, expectedRole?: "mentor" | "admin") => {
+    async (
+      email: string,
+      password: string,
+      expectedRole?: "student" | "mentor" | "admin",
+    ) => {
       const response = await authApi.login(email, password);
-      const role = response.user.user_metadata?.role;
+      const role = response.user.role;
+
       if (!role || !ALLOWED_ROLES.has(role)) {
-        throw new ApiError(403, "This dashboard is for mentor and admin accounts only.");
+        throw new ApiError(403, "This account does not have access to this application.");
       }
+
       if (expectedRole && role !== expectedRole) {
-        throw new ApiError(403, `This account is a ${role} account, not a ${expectedRole} account.`);
+        throw new ApiError(
+          403,
+          `This account is a ${role} account, not a ${expectedRole} account.`,
+        );
       }
+
       localStorage.setItem(TOKEN_KEY, response.access_token);
       localStorage.setItem(USER_KEY, JSON.stringify(response.user));
       setToken(response.access_token);
@@ -64,7 +82,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [token]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ token, user, role: user?.user_metadata?.role ?? null, login, logout }),
+    () => ({ token, user, role: user?.role ?? null, login, logout }),
     [token, user, login, logout],
   );
 

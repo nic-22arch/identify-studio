@@ -11,13 +11,14 @@ from supabase import Client
 
 def _to_response(user) -> AdminUserResponse:
     metadata = user.user_metadata or {}
-    role_value = metadata.get("role")
+    trusted_metadata = user.app_metadata or {}
+    role_value = trusted_metadata.get("role")
     return AdminUserResponse(
         id=user.id,
         email=user.email,
         full_name=metadata.get("full_name"),
         role=Role(role_value) if role_value else None,
-        approved=bool(metadata.get("approved", True)),
+        approved=bool(trusted_metadata.get("approved", True)),
     )
 
 
@@ -49,6 +50,8 @@ def create_user(admin_client: Client, body: AdminCreateUserRequest) -> AdminUser
                 # to self-registered mentor/admin accounts.
                 "user_metadata": {
                     "full_name": body.full_name,
+                },
+                "app_metadata": {
                     "role": body.role.value,
                     "approved": True,
                 },
@@ -66,13 +69,18 @@ def update_user(admin_client: Client, user_id: str, body: AdminUpdateUserRequest
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
     metadata = dict(existing.user.user_metadata or {})
+    trusted_metadata = dict(existing.user.app_metadata or {})
+    updates = {}
+
     if body.full_name is not None:
         metadata["full_name"] = body.full_name
+        updates["user_metadata"] = metadata
     if body.role is not None:
-        metadata["role"] = body.role.value
+        trusted_metadata["role"] = body.role.value
+        updates["app_metadata"] = trusted_metadata
 
     try:
-        response = admin_client.auth.admin.update_user_by_id(user_id, {"user_metadata": metadata})
+        response = admin_client.auth.admin.update_user_by_id(user_id, updates)
     except Exception as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return _to_response(response.user)
@@ -84,11 +92,13 @@ def approve_user(admin_client: Client, user_id: str) -> AdminUserResponse:
     except Exception as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
-    metadata = dict(existing.user.user_metadata or {})
-    metadata["approved"] = True
+    trusted_metadata = dict(existing.user.app_metadata or {})
+    trusted_metadata["approved"] = True
 
     try:
-        response = admin_client.auth.admin.update_user_by_id(user_id, {"user_metadata": metadata})
+        response = admin_client.auth.admin.update_user_by_id(
+            user_id, {"app_metadata": trusted_metadata}
+        )
     except Exception as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return _to_response(response.user)

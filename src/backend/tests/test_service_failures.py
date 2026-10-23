@@ -71,14 +71,15 @@ def test_updating_a_user_that_fails_to_save_returns_400(
 
 
 def test_starting_an_attempt_that_does_not_persist_returns_503(
-    client, db, student, monkeypatch
+    client, db, seed, student, monkeypatch
 ):
+    seed.approved_payment(student.id, "core")
     monkeypatch.setattr(db, "insert", lambda table, payload: [])
 
     response = client.post("/api/v1/assessments", headers=student.headers)
 
     assert response.status_code == 503
-    assert response.json()["detail"] == "Could not start assessment attempt."
+    assert response.json()["detail"] == "Could not start the paid assessment."
 
 
 def test_parent_link_that_does_not_persist_returns_503(

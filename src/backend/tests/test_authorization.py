@@ -65,3 +65,21 @@ def test_parent_cannot_reach_mentor_routes(client, parent):
 def test_role_holder_reaches_own_route(client, mentor):
     response = client.get("/api/v1/mentor/sessions", headers=mentor.headers)
     assert response.status_code == 200
+
+
+def test_user_metadata_admin_claim_cannot_grant_admin_access(
+    client, make_user, fake_supabase_client
+):
+    ordinary_user = make_user("student")
+    record = fake_supabase_client.auth.users_by_id[ordinary_user.id]
+
+    # Simulate a user forging an administrator claim in editable metadata.
+    record["user_metadata"]["role"] = "admin"
+
+    response = client.get(
+        "/api/v1/admin/users",
+        headers=ordinary_user.headers,
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Insufficient permissions."

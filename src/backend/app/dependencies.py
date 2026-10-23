@@ -66,7 +66,7 @@ def get_current_user(
             detail="Please verify your email before continuing.",
         )
 
-    metadata = response.user.user_metadata
+    metadata = response.user.app_metadata or {}
     role = metadata.get("role")
     try:
         current_user = CurrentUser(id=response.user.id, role=Role(role))

@@ -1,4 +1,4 @@
-import type { AuthUser } from "../types/auth";
+﻿import type { AuthUser } from "../types/auth";
 import { apiRequest } from "./client";
 
 interface AuthResponse {
@@ -18,7 +18,9 @@ export async function register(body: {
   email: string;
   password: string;
   full_name: string;
-  role: "mentor" | "admin";
+  role: "student" | "mentor" | "admin";
+  parent_email?: string;
+  parental_consent?: boolean;
 }): Promise<AuthResponse> {
   return apiRequest<AuthResponse>("/auth/register", { method: "POST", body });
 }

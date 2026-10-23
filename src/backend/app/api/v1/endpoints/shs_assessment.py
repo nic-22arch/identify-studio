@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, status
 
-from app.dependencies import get_current_user_id, get_supabase_client
+from app.dependencies import get_current_user_id, get_supabase_admin_client, get_supabase_client
 from app.models.shs_assessment import (
     SHSAssessmentResult,
     SHSCurrentAttempt,
@@ -22,8 +22,9 @@ def get_questions(client: Client = Depends(get_supabase_client)) -> list[SHSQues
 def start_assessment(
     student_id: str = Depends(get_current_user_id),
     client: Client = Depends(get_supabase_client),
+    admin_client: Client = Depends(get_supabase_admin_client),
 ) -> dict:
-    return shs_assessment_service.start_attempt(client, student_id)
+    return shs_assessment_service.start_attempt(admin_client, student_id)
 
 
 @router.get("/current", response_model=SHSCurrentAttempt)

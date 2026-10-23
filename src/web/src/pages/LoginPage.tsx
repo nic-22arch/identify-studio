@@ -1,10 +1,14 @@
-import { useState, type FormEvent } from "react";
+﻿import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 
 import { PathwayMark } from "../components/PathwayMark";
 import { useAuth } from "../hooks/useAuth";
 
 const ROLE_COPY = {
+  student: {
+    label: "Student",
+    subtitle: "Sign in to access your assessments and payment history.",
+  },
   mentor: {
     label: "Mentor",
     subtitle: "Sign in to manage your students' sessions and progress.",
@@ -14,6 +18,8 @@ const ROLE_COPY = {
     subtitle: "Sign in to manage users, content, and program operations.",
   },
 } as const;
+
+type AppRole = keyof typeof ROLE_COPY;
 
 export function LoginPage() {
   const { role: roleParam } = useParams<{ role: string }>();
@@ -25,17 +31,25 @@ export function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (token) return <Navigate to="/" replace />;
-  if (roleParam !== "mentor" && roleParam !== "admin") return <Navigate to="/login" replace />;
 
-  const copy = ROLE_COPY[roleParam];
+  if (
+    roleParam !== "student" &&
+    roleParam !== "mentor" &&
+    roleParam !== "admin"
+  ) {
+    return <Navigate to="/login" replace />;
+  }
+
+  const role: AppRole = roleParam;
+  const copy = ROLE_COPY[role];
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
     setIsSubmitting(true);
     try {
-      await login(email, password, roleParam);
-      navigate("/", { replace: true });
+      await login(email, password, role);
+      navigate(role === "student" ? "/payments" : "/", { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed.");
     } finally {
@@ -53,11 +67,7 @@ export function LoginPage() {
         >
           &lsaquo; Change role
         </button>
-
-        <div className="login-logo">
-          <PathwayMark size={36} />
-        </div>
-
+        <div className="login-logo"><PathwayMark size={36} /></div>
         <div className="login-brand">{copy.label} sign in</div>
         <div className="login-subtitle">{copy.subtitle}</div>
 
@@ -68,11 +78,10 @@ export function LoginPage() {
             type="email"
             required
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(event) => setEmail(event.target.value)}
             autoComplete="username"
           />
         </div>
-
         <div className="form-field">
           <label htmlFor="password">Password</label>
           <input
@@ -80,12 +89,12 @@ export function LoginPage() {
             type="password"
             required
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(event) => setPassword(event.target.value)}
             autoComplete="current-password"
           />
         </div>
 
-        {error && <div className="error-text">{error}</div>}
+        {error && <div className="error-text" role="alert">{error}</div>}
 
         <button className="btn btn-primary" type="submit" disabled={isSubmitting}>
           {isSubmitting ? "Signing in..." : "Sign in"}
@@ -94,10 +103,10 @@ export function LoginPage() {
         <div className="signup-row">
           Don't have an account?{" "}
           <a
-            href={`/signup/${roleParam}`}
-            onClick={(e) => {
-              e.preventDefault();
-              navigate(`/signup/${roleParam}`);
+            href={`/signup/${role}`}
+            onClick={(event) => {
+              event.preventDefault();
+              navigate(`/signup/${role}`);
             }}
           >
             Sign up
