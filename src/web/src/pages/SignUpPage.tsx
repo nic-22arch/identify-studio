@@ -94,8 +94,8 @@ export function SignUpPage() {
           </div>
           <div className="login-subtitle">
             {isStudent
-              ? "Your registration was submitted. Return to sign in to continue. If email confirmation is required, follow the instructions sent to your email."
-              : `Your ${copy.label.toLowerCase()} account is pending admin approval. You'll be able to sign in once an admin approves it.`}
+              ? "Your registration was submitted. We sent a confirmation link to your email. Open it to confirm your address, then return here to sign in."
+              : `Your ${copy.label.toLowerCase()} account has been created. Confirm your email using the link we sent you. An admin must also approve it before you can sign in.`}
           </div>
           <button
             type="button"

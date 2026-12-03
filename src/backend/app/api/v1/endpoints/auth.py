@@ -26,6 +26,7 @@ def register(
     body: RegisterRequest,
     client: Client = Depends(get_supabase_client),
     admin_client: Client = Depends(get_supabase_admin_client),
+    settings: Settings = Depends(get_settings),
 ) -> AuthResponse:
     result = auth_service.register_user(
         client,
@@ -36,6 +37,7 @@ def register(
         body.role,
         body.parental_consent,
         body.parent_email,
+        settings.email_confirmation_redirect_url or None,
     )
     return AuthResponse(**result)
 
