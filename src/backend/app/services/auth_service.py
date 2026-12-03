@@ -1,7 +1,30 @@
+import logging
+import sys
+
 from fastapi import HTTPException, status
 
 from app.models.auth import Role
 from supabase import Client, create_client
+
+logger = logging.getLogger(__name__)
+
+_EMAIL_NOT_VERIFIED_MESSAGE = (
+    "Please verify your email before logging in. Check your inbox for the confirmation link."
+)
+
+
+def _is_email_not_confirmed(exc: Exception) -> bool:
+    """True when Supabase rejected a sign-in only because the email is unconfirmed.
+
+    With email confirmation enabled, Supabase refuses sign-in for an unconfirmed
+    account with an error (code ``email_not_confirmed``) instead of returning the
+    user, so the ``email_confirmed_at`` check in ``login_user`` is never reached.
+    Supabase only reports this after the password has been verified, so it does
+    not reveal whether an arbitrary email is registered.
+    """
+    if getattr(exc, "code", None) == "email_not_confirmed":
+        return True
+    return "email not confirmed" in str(exc).lower()
 
 
 def register_user(
@@ -13,6 +36,7 @@ def register_user(
     role: Role,
     parental_consent: bool = False,
     parent_email: str | None = None,
+    email_redirect_url: str | None = None,
 ) -> dict:
     # Mentor/admin self-registration is allowed (ADR-017), but remains
     # pending until an existing administrator approves the account.
@@ -23,18 +47,25 @@ def register_user(
         metadata["parental_consent"] = parental_consent
         metadata["parent_email"] = parent_email
 
+    options: dict = {"data": metadata}
+    if email_redirect_url:
+        options["email_redirect_to"] = email_redirect_url
+
     try:
         response = client.auth.sign_up(
             {
                 "email": email,
                 "password": password,
-                "options": {"data": metadata},
+                "options": options,
             }
         )
     except Exception as exc:
+        # Full traceback goes to the server log only (never the response).
+        # Python version is logged to help diagnose runtime mismatches.
+        logger.exception("Supabase sign_up failed (python=%s)", sys.version)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc),
+            detail="Registration is temporarily unavailable. Please try again later.",
         ) from exc
 
     if response.user is None:
@@ -56,6 +87,7 @@ def register_user(
         )
     except Exception as exc:
         # Never issue a usable token if trusted role assignment fails.
+        logger.exception("Supabase admin update_user_by_id failed")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Your account was created, but its access settings could not be completed. Please contact support.",
@@ -82,6 +114,11 @@ def login_user(client: Client, email: str, password: str) -> dict:
             {"email": email, "password": password}
         )
     except Exception as exc:
+        if _is_email_not_confirmed(exc):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=_EMAIL_NOT_VERIFIED_MESSAGE,
+            ) from exc
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
@@ -91,7 +128,7 @@ def login_user(client: Client, email: str, password: str) -> dict:
     if response.user.email_confirmed_at is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Please verify your email before logging in. Check your inbox for the confirmation link.",
+            detail=_EMAIL_NOT_VERIFIED_MESSAGE,
         )
 
     metadata = response.user.user_metadata or {}
@@ -120,14 +157,22 @@ def logout_user(admin_client: Client, access_token: str) -> None:
     try:
         admin_client.auth.admin.sign_out(access_token)
     except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+        logger.exception("Supabase sign_out failed")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Logout is temporarily unavailable. Please try again later.",
+        ) from exc
 
 
 def request_password_reset(client: Client, email: str, redirect_to: str) -> None:
     try:
         client.auth.reset_password_for_email(email, {"redirect_to": redirect_to})
     except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+        logger.exception("Supabase reset_password_for_email failed")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Password reset is temporarily unavailable. Please try again later.",
+        ) from exc
 
 
 def confirm_password_reset(

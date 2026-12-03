@@ -16,6 +16,12 @@ class Settings(BaseSettings):
     # project's Auth > URL Configuration > Redirect URLs allow list.
     password_reset_redirect_url: str = "identifyhub://reset-password"
 
+    # Where Supabase's confirmation email sends a new user after they click the
+    # link, e.g. https://<web-app>/auth/confirmed. Add the exact URL to the
+    # Supabase project's Auth > URL Configuration > Redirect URLs allow list.
+    # Empty means "use the project's Site URL" (Supabase's default behaviour).
+    email_confirmation_redirect_url: str = ""
+
     cors_origins: list[str] = [
         "http://localhost:3000",
         "http://localhost:8081",
@@ -35,6 +41,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=_BACKEND_DIR / ".env",
         env_file_encoding="utf-8",
+        extra='ignore',
     )
 
 

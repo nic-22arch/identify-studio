@@ -14,6 +14,7 @@ import { AdminStudentResultPage } from "./pages/AdminStudentResultPage";
 import { AdminUsersPage } from "./pages/AdminUsersPage";
 import { AssignmentDetailPage } from "./pages/AssignmentDetailPage";
 import { AssignmentsPage } from "./pages/AssignmentsPage";
+import { AuthConfirmedPage } from "./pages/AuthConfirmedPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { GradingPage } from "./pages/GradingPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -40,6 +41,7 @@ export function App() {
         <Route path="/login" element={<RoleSelectPage />} />
         <Route path="/login/:role" element={<LoginPage />} />
         <Route path="/signup/:role" element={<SignUpPage />} />
+        <Route path="/auth/confirmed" element={<AuthConfirmedPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<RoleHome />} />
           <Route path="/payments" element={<PaymentsPage />} />
